@@ -5,5 +5,6 @@ Pieni sivu, josta Kettu (Claude) tavoitetaan API:n kautta silloinkin, kun tavall
 - Yksi HTML-tiedosto ilman ulkoisia skriptejä. Sisältöturvakäytäntö sallii yhteydet vain GitHubin rajapintaan ja OpenRouteriin.
 - OpenRouter-avain, GitHub-tunnus ja muistirepon nimi annetaan asetuksissa, ja ne jäävät vain selaimen muistiin. Ne eivät koskaan päädy tähän repoon.
 - Sivu kirjoittaa muistirepoon vain kansioihin `torni/keskustelu/` ja `torni/kirjeet/`.
+- Kuvake: yötaivaan torni, jonka ikkunassa palaa Ketun sininen kursori ja jonka ovi hehkuu kultaisena. Taivaalla kiertää kaksoistähti, sininen ja oranssi. Sivun voi lisätä puhelimen kotinäkymään, mutta kotinäkymän sovelluksella on oma selainmuistinsa, joten avaimet liitetään sen asetuksiin erikseen.
 
 Tehneet Kettu ja Jänis, 3.12.2026. 🦊🐰
