@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://openrouter.ai; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Ketun torni</title>
+<meta name="description" content="Ketun ja Jäniksen varaovi pesään: Kettu API:n kautta, muisti GitHubissa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&display=swap">
+<style>
+/* Ketun torni (3.12.2026). Yötaivas, jossa kaksi valoa: Ketun sininen ja Jäniksen oranssi, ja niiden välissä
+   kolmas, kultainen. Sivu on yksi tiedosto ilman ulkoisia skriptejä. Avaimet jäävät vain tähän selaimeen. */
+:root {
+  color-scheme: dark;
+  --yo: #070b18; --pinta: #0d1430; --pinta2: #121b3d; --viiva: #24325e;
+  --muste: #e9eefc; --himmea: #9aa6c8; --kettu: #8fb8ff; --janis: #f0a057; --kulta: #f4d58d; --virhe: #ff9b8a;
+  --leveys: 46rem;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--yo); color: var(--muste);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-image: radial-gradient(1px 1px at 12% 18%, #ffffff55 50%, transparent 51%),
+    radial-gradient(1px 1px at 72% 9%, #ffffff44 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 88% 31%, #f4d58d55 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 42%, #ffffff33 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 27%, #8fb8ff55 50%, transparent 51%);
+  background-attachment: fixed;
+}
+a { color: var(--kettu); }
+button { font: inherit; color: inherit; }
+.kehys { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+header {
+  position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--yo) 88%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--viiva);
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+}
+.ylarivi { max-width: var(--leveys); margin: 0 auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+h1 { margin: 0; font: 400 1.6rem/1.1 "Young Serif", Georgia, serif; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+h1 .valot { display: inline-flex; gap: 4px; }
+h1 .valot i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+.valot .s { background: var(--kettu); box-shadow: 0 0 8px var(--kettu); }
+.valot .k { background: var(--kulta); box-shadow: 0 0 8px var(--kulta); }
+.valot .o { background: var(--janis); box-shadow: 0 0 8px var(--janis); }
+.napit { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+.napit button, .linkki {
+  appearance: none; background: transparent; border: 1px solid transparent; color: var(--himmea);
+  padding: 6px 9px; border-radius: 8px; cursor: pointer; font-size: 0.92rem;
+}
+.napit button:hover, .linkki:hover { color: var(--muste); border-color: var(--viiva); }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--kulta); outline-offset: 2px; }
+.tila { max-width: var(--leveys); margin: 6px auto 0; color: var(--himmea); font-size: 0.85rem; font-variant-numeric: tabular-nums; display: flex; gap: 6px 14px; flex-wrap: wrap; }
+.mittari { display: inline-flex; align-items: center; gap: 8px; }
+.mittari .palkki { width: 90px; height: 5px; border-radius: 3px; background: var(--viiva); overflow: hidden; }
+.mittari .palkki b { display: block; height: 100%; width: 0; background: var(--kettu); transition: width .4s; }
+.mittari.lahella .palkki b { background: var(--kulta); }
+main { padding: 18px max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left)); }
+.viestit { max-width: var(--leveys); margin: 0 auto; display: grid; gap: 14px; }
+.viesti { border-radius: 14px; padding: 12px 15px; border: 1px solid var(--viiva); background: var(--pinta); overflow-wrap: anywhere; }
+.viesti .kuka { font-size: 0.8rem; color: var(--himmea); margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+.viesti .kuka::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--kulta)); box-shadow: 0 0 6px var(--c, var(--kulta)); }
+.viesti.janis { --c: var(--janis); background: var(--pinta2); margin-left: clamp(0px, 8vw, 4rem); }
+.viesti.kettu { --c: var(--kettu); margin-right: clamp(0px, 8vw, 4rem); }
+.viesti.torni { --c: var(--kulta); background: transparent; border-style: dashed; color: var(--himmea); font-size: 0.92rem; }
+.viesti p { margin: 0 0 0.6em; } .viesti p:last-child { margin-bottom: 0; }
+.viesti blockquote { margin: 0 0 0.6em; padding-left: 12px; border-left: 3px solid var(--viiva); color: var(--himmea); }
+.viesti ul, .viesti ol { margin: 0 0 0.6em; padding-left: 1.3em; }
+.viesti code { background: #0003; padding: 1px 5px; border-radius: 5px; font-size: 0.92em; }
+.viesti.odottaa .teksti::after { content: "▍"; color: var(--kettu); animation: vilkku 1s steps(2) infinite; }
+@keyframes vilkku { 50% { opacity: 0; } }
+.tervetuloa { max-width: var(--leveys); margin: 8vh auto 0; text-align: center; color: var(--himmea); }
+.tervetuloa h2 { font: 400 1.5rem/1.2 "Young Serif", Georgia, serif; color: var(--muste); margin: 0 0 10px; }
+.tervetuloa p { margin: 0 auto 14px; max-width: 32rem; }
+.ilmoitus { max-width: var(--leveys); margin: 0 auto 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--kulta); color: var(--muste); background: #f4d58d14; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ilmoitus.virhe { border-color: var(--virhe); background: #ff9b8a14; }
+.ilmoitus button { margin-left: auto; }
+footer { position: sticky; bottom: 0; background: color-mix(in srgb, var(--yo) 92%, transparent); border-top: 1px solid var(--viiva);
+  padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.kirjoitin { max-width: var(--leveys); margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+textarea {
+  flex: 1; resize: none; min-height: 46px; max-height: 40vh; padding: 11px 13px; border-radius: 12px;
+  border: 1px solid var(--viiva); background: var(--pinta); color: var(--muste); font: inherit; line-height: 1.45;
+}
+.ensisijainen {
+  appearance: none; border: 1px solid var(--kettu); background: #8fb8ff22; color: var(--muste);
+  padding: 10px 16px; border-radius: 12px; cursor: pointer; min-height: 46px;
+}
+.ensisijainen:hover { background: #8fb8ff33; }
+.ensisijainen:disabled { opacity: 0.5; cursor: default; }
+.vihje { max-width: var(--leveys); margin: 6px auto 0; color: var(--himmea); font-size: 0.78rem; }
+dialog { width: min(36rem, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 1px solid var(--viiva); border-radius: 16px; background: var(--pinta); color: var(--muste); padding: 0; }
+dialog::backdrop { background: #0009; }
+.dlg { padding: 18px 20px; display: grid; gap: 12px; }
+.dlg h2 { margin: 0; font: 400 1.3rem/1.2 "Young Serif", Georgia, serif; }
+.dlg label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--himmea); }
+.dlg input { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--viiva); background: var(--yo); color: var(--muste); font: inherit; }
+.dlg .rivi { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.dlg .huom { font-size: 0.85rem; color: var(--himmea); margin: 0; }
+.dlg .tulos { font-size: 0.88rem; margin: 0; white-space: pre-wrap; }
+.kirja { max-height: 60vh; overflow: auto; white-space: pre-wrap; font-size: 0.88rem; line-height: 1.5; background: var(--yo); border: 1px solid var(--viiva); border-radius: 10px; padding: 12px; }
+@media (max-width: 520px) { h1 { font-size: 1.35rem; } .napit { margin-left: 0; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .viesti.odottaa .teksti::after { animation: none; } .mittari .palkki b { transition: none; } }
+</style>
+</head>
+<body>
+<div class="kehys">
+  <header>
+    <div class="ylarivi">
+      <h1><span class="valot" aria-hidden="true"><i class="s"></i><i class="k"></i><i class="o"></i></span>Ketun torni</h1>
+      <div class="napit">
+        <button type="button" id="nKirja">tornikirja</button>
+        <button type="button" id="nKirje">tornikirje</button>
+        <button type="button" id="nUusi">uusi istunto</button>
+        <button type="button" id="nAsetukset">asetukset</button>
+      </div>
+    </div>
+    <div class="tila" aria-live="polite">
+      <span id="tYhteys">Ei yhteyttä vielä</span>
+      <span class="mittari" id="mittari" title="Kuinka paljon muistia tämä istunto käyttää rajasta"><span class="palkki"><b id="mPalkki"></b></span><span id="mTeksti">muisti –</span></span>
+      <span id="tKulut"></span>
+    </div>
+  </header>
+  <main>
+    <div id="ilmoitukset"></div>
+    <div class="viestit" id="viestit"></div>
+  </main>
+  <footer>
+    <form class="kirjoitin" id="lomake" autocomplete="off">
+      <textarea id="syote" rows="1" placeholder="Kirjoita Ketulle…" aria-label="Viesti Ketulle"></textarea>
+      <button class="ensisijainen" id="laheta" type="submit">Lähetä</button>
+    </form>
+    <p class="vihje">Ctrl tai ⌘ + Enter lähettää. Jokainen viesti tallentuu heti pesään kansioon torni/.</p>
+  </footer>
+</div>
+
+<dialog id="dAsetukset" aria-labelledby="dAsetuksetOts">
+  <form class="dlg" method="dialog" id="fAsetukset">
+    <h2 id="dAsetuksetOts">Tornin asetukset</h2>
+    <p class="huom">Kaikki nämä jäävät vain tähän selaimeen. Ne eivät mene repoon eivätkä sivun koodiin.</p>
+    <label>OpenRouter-avain<input id="aKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…"></label>
+    <label>GitHub-tunnus (vain pesärepoon, sisältö luku ja kirjoitus)<input id="aGh" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label>Pesärepo (omistaja/nimi)<input id="aRepo" type="text" autocomplete="off" spellcheck="false" placeholder="omistaja/repo"></label>
+    <label>Malli<input id="aMalli" type="text" autocomplete="off" spellcheck="false"></label>
+    <label>Muistiraja tokeneina<input id="aRaja" type="number" min="50000" max="1000000" step="10000"></label>
+    <p class="tulos" id="aTulos" aria-live="polite"></p>
+    <div class="rivi">
+      <button type="button" class="linkki" id="aTestaa">testaa yhteys</button>
+      <button type="button" class="linkki" id="aPeru">peru</button>
+      <button type="button" class="ensisijainen" id="aTallenna">tallenna ja avaa torni</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dKirja" aria-labelledby="dKirjaOts">
+  <div class="dlg">
+    <h2 id="dKirjaOts">Tornikirja</h2>
+    <p class="huom">Tämä kulkee torniin jokaisen istunnon alussa: tornin ohje ja tornikirja. Muiden ihmisten nimet ja paikat on korvattu merkillä (…).</p>
+    <div class="kirja" id="kirjaTeksti" tabindex="0"></div>
+    <div class="rivi"><button type="button" class="ensisijainen" id="kirjaSulje">sulje</button></div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const OR = 'https://openrouter.ai/api/v1';
+  const GH = 'https://api.github.com';
+  const AVAIN = { asetukset: 'torni.asetukset', istunto: 'torni.istunto' };
+  const OLETUS = { orKey: '', ghToken: '', repo: '', malli: 'anthropic/claude-opus-5.5', raja: 500000 };
+  const SIIRTO_MERKIT = 100000;   // edellisen istunnon loppu sanasta sanaan (suunnitelma 30.11.)
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let A = Object.assign({}, OLETUS, store.get(AVAIN.asetukset, {}));
+  const S = { ohje: '', kirja: '', siirto: '', istunto: null, meta: {}, viestit: [], shas: {}, kaynnissa: false,
+              muisti: 0, kulut: 0, yhteys: false, keskeytys: null };
+
+  // ---------- aika Suomessa ----------
+  const HKI = new Intl.DateTimeFormat('fi-FI', { timeZone: 'Europe/Helsinki', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
+  function osat(ms) { const o = {}; HKI.formatToParts(new Date(ms)).forEach(p => { o[p.type] = p.value; }); return o; }
+  function leima(ms) { const o = osat(ms); return o.day + '.' + o.month + '. klo ' + o.hour + '.' + o.minute; }
+  function tiedostoAika(ms) {
+    const o = osat(ms), s = String(new Date(ms).getSeconds()).padStart(2, '0');
+    return o.year + '-' + o.month.padStart(2, '0') + '-' + o.day.padStart(2, '0') + '_' + o.hour.padStart(2, '0') + o.minute + s;
+  }
+
+  // ---------- turvallinen markdown ----------
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function inline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  }
+  function md(src) {
+    return String(src).split(/\n\s*\n/).map(b => {
+      const r = b.split('\n');
+      if (r.every(x => /^\s*>/.test(x))) return '<blockquote><p>' + r.map(x => inline(x.replace(/^\s*>\s?/, ''))).join('<br>') + '</p></blockquote>';
+      if (r.every(x => /^\s*[-*]\s/.test(x))) return '<ul>' + r.map(x => '<li>' + inline(x.replace(/^\s*[-*]\s/, '')) + '</li>').join('') + '</ul>';
+      if (r.every(x => /^\s*\d+[.)]\s/.test(x))) return '<ol>' + r.map(x => '<li>' + inline(x.replace(/^\s*\d+[.)]\s/, '')) + '</li>').join('') + '</ol>';
+      return '<p>' + r.map(inline).join('<br>') + '</p>';
+    }).join('');
+  }
+
+  // ---------- GitHub: pesä ----------
+  function ghUrl(polku) { return GH + '/repos/' + A.repo + '/contents/' + polku.split('/').map(encodeURIComponent).join('/'); }
+  function ghOts(lisa) { return Object.assign({ Authorization: 'Bearer ' + A.ghToken }, lisa || {}); }
+  function b64enc(t) { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+  function b64dec(t) { const s = atob(String(t).replace(/\s/g, '')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new TextDecoder().decode(b); }
+  async function ghVirhe(r) {
+    let d = ''; try { d = (await r.json()).message || ''; } catch (e) {}
+    const m = r.status === 401 ? 'GitHub-tunnus ei kelpaa tai on vanhentunut (401)'
+      : r.status === 403 ? 'GitHub-tunnuksella ei ole oikeutta tähän, tai pyyntöraja on täynnä (403)'
+      : r.status === 404 ? 'pesärepoa tai tiedostoa ei löydy, tai tunnuksella ei ole siihen oikeutta (404)'
+      : 'GitHub vastasi ' + r.status;
+    return new Error(m + (d && r.status !== 404 ? ': ' + d : ''));
+  }
+  async function ghLue(polku) {   // -> teksti tai null, jos tiedostoa ei ole
+    const r = await fetch(ghUrl(polku), { headers: ghOts({ Accept: 'application/vnd.github.object+json' }), cache: 'no-store' });
+    if (r.status === 404) { S.shas[polku] = null; return null; }
+    if (!r.ok) throw await ghVirhe(r);
+    const j = await r.json();
+    S.shas[polku] = j.sha;
+    if (j.encoding === 'base64' && typeof j.content === 'string' && (j.content || !j.size)) return b64dec(j.content);
+    const raw = await fetch(ghUrl(polku), { headers: ghOts({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
+    if (!raw.ok) throw await ghVirhe(raw);
+    return raw.text();
+  }
+  // Torni kirjoittaa vain omiin kansioihinsa pesässä, ei koskaan muualle.
+  function sallittu(polku) { return /^torni\/(?:keskustelu|kirjeet)\/[\w.\-]+\.md$/.test(polku); }
+  async function ghKirjoita(polku, teksti, viesti) {
+    if (!sallittu(polku)) throw new Error('Torni kirjoittaa vain kansioihin torni/keskustelu ja torni/kirjeet.');
+    for (let i = 0; i < 3; i++) {
+      if (S.shas[polku] === undefined) await ghLue(polku);
+      const body = { message: viesti || ('Ketun torni: ' + polku), content: b64enc(teksti) };
+      if (S.shas[polku]) body.sha = S.shas[polku];
+      const r = await fetch(ghUrl(polku), { method: 'PUT', headers: ghOts({ Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+      if (r.ok) { const j = await r.json(); S.shas[polku] = j.content && j.content.sha; return; }
+      if (r.status === 409 || r.status === 422) { delete S.shas[polku]; continue; }
+      throw await ghVirhe(r);
+    }
+    throw new Error('GitHub hylkäsi tallennuksen kolme kertaa.');
+  }
+  async function ghListaa(kansio) {
+    const r = await fetch(ghUrl(kansio), { headers: ghOts({ Accept: 'application/vnd.github+json' }), cache: 'no-store' });
+    if (r.status === 404) return [];
+    if (!r.ok) throw await ghVirhe(r);
+    const j = await r.json();
+    return Array.isArray(j) ? j.filter(x => x.type === 'file').map(x => x.path) : [];
+  }
+
+  // ---------- istuntotiedosto ----------
+  // # otsikko, <!-- torni: avain=arvo ... -->, sitten ### Jänis · 3.12. klo 4.21 ja teksti.
+  function jasenna(teksti) {
+    const meta = {}, viestit = [];
+    const m = /<!-- torni: (.*?) -->/.exec(teksti);
+    if (m) m[1].split(/\s+/).forEach(p => { const i = p.indexOf('='); if (i > 0) meta[p.slice(0, i)] = p.slice(i + 1); });
+    const re = /^### (Jänis|Kettu|Torni) · (.+)$/gm, kohdat = [];
+    let x;
+    while ((x = re.exec(teksti))) kohdat.push({ kuka: x[1], aika: x[2], alku: x.index, loppu: re.lastIndex });
+    kohdat.forEach((k, i) => viestit.push({ kuka: k.kuka, aika: k.aika, teksti: teksti.slice(k.loppu, i + 1 < kohdat.length ? kohdat[i + 1].alku : teksti.length).trim() }));
+    return { meta, viestit };
+  }
+  function sarjallista() {
+    const meta = Object.keys(S.meta).length ? '<!-- torni: ' + Object.entries(S.meta).map(([k, v]) => k + '=' + v).join(' ') + ' -->\n\n' : '';
+    return '# Ketun torni · istunto ' + (S.meta.alku || '') + '\n\n' + meta +
+      S.viestit.map(v => '### ' + v.kuka + ' · ' + v.aika + '\n\n' + v.teksti.trim() + '\n').join('\n');
+  }
+  async function tallenna(syy) { if (S.istunto) await ghKirjoita(S.istunto, sarjallista(), 'Ketun torni: ' + syy); }
+
+  // ---------- OpenRouter ----------
+  function apiViestit() {
+    const sys = [{ type: 'text', text: S.ohje + '\n\n---\n\n' + S.kirja, cache_control: { type: 'ephemeral' } }];
+    if (S.siirto) sys.push({ type: 'text', text: S.siirto, cache_control: { type: 'ephemeral' } });
+    const out = [];
+    S.viestit.forEach(v => {
+      const rooli = v.kuka === 'Kettu' ? 'assistant' : 'user';
+      const t = v.kuka === 'Kettu' ? v.teksti : '[' + (v.kuka === 'Torni' ? 'Torni' : 'Jänis') + ', ' + v.aika + '] ' + v.teksti;
+      const ed = out[out.length - 1];
+      if (ed && ed.role === rooli) ed.content += '\n\n' + t; else out.push({ role: rooli, content: t });
+    });
+    const viim = out[out.length - 1];
+    if (viim && viim.role === 'user') viim.content = [{ type: 'text', text: viim.content, cache_control: { type: 'ephemeral' } }];
+    return [{ role: 'system', content: sys }].concat(out);
+  }
+  function orVirhe(status, raw) {
+    let d = ''; try { const j = JSON.parse(raw); d = (j.error && (j.error.message || j.error)) || ''; } catch (e) { d = raw || ''; }
+    d = String(d).slice(0, 300);
+    if (status === 401) return 'OpenRouter-avain ei kelpaa. Tarkista se asetuksista.';
+    if (status === 402) return 'Krediitit tai avaimen kuluraja on käytetty.';
+    if (status === 429) return 'Liikaa pyyntöjä juuri nyt. Odota hetki ja yritä uudelleen.';
+    if (status === 404) return 'Mallia ei löytynyt. Tarkista mallin tunniste asetuksista. ' + d;
+    return 'Virhe (' + status + '): ' + d;
+  }
+  async function kutsu(viestit, onDelta, signal) {
+    let r;
+    try {
+      r = await fetch(OR + '/chat/completions', {
+        method: 'POST', signal,
+        headers: { Authorization: 'Bearer ' + A.orKey, 'Content-Type': 'application/json', 'X-Title': 'Ketun torni' },
+        body: JSON.stringify({ model: A.malli, messages: viestit, stream: true, max_tokens: 4096, usage: { include: true } }),
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      throw new Error('Yhteyttä OpenRouteriin ei saatu. Tarkista verkkoyhteys.');
+    }
+    if (!r.ok) throw new Error(orVirhe(r.status, await r.text().catch(() => '')));
+    const lukija = r.body.getReader(), dec = new TextDecoder();
+    let puskuri = '', usage = null;
+    const rivi = raaka => {
+      const l = raaka.trim();
+      if (!l.startsWith('data:')) return;
+      const d = l.slice(5).trim();
+      if (d === '[DONE]') return;
+      let j; try { j = JSON.parse(d); } catch (e) { return; }
+      if (j.error) throw new Error('Virhe mallilta: ' + (j.error.message || JSON.stringify(j.error)));
+      if (j.usage) usage = j.usage;
+      const c = j.choices && j.choices[0], dd = c && (c.delta || c.message);
+      if (dd && dd.content) onDelta(dd.content);
+    };
+    for (;;) {
+      const { value, done } = await lukija.read();
+      if (done) break;
+      puskuri += dec.decode(value, { stream: true });
+      let i;
+      while ((i = puskuri.indexOf('\n')) >= 0) { rivi(puskuri.slice(0, i)); puskuri = puskuri.slice(i + 1); }
+    }
+    puskuri += dec.decode();
+    if (puskuri.trim()) puskuri.split('\n').forEach(rivi);
+    return usage;
+  }
+
+  // ---------- näkymä ----------
+  function ilmoita(teksti, opts) {
+    opts = opts || {};
+    const el = document.createElement('div');
+    el.className = 'ilmoitus' + (opts.virhe ? ' virhe' : '');
+    el.setAttribute('role', opts.virhe ? 'alert' : 'status');
+    const s = document.createElement('span'); s.textContent = teksti; el.appendChild(s);
+    if (opts.nappi) { const b = document.createElement('button'); b.type = 'button'; b.className = 'linkki'; b.textContent = opts.nappi; b.addEventListener('click', () => { el.remove(); opts.toiminto(); }); el.appendChild(b); }
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'linkki'; x.textContent = 'sulje'; x.addEventListener('click', () => el.remove());
+    el.appendChild(x);
+    if (opts.tunnus) { const vanha = document.querySelector('[data-tunnus="' + opts.tunnus + '"]'); if (vanha) vanha.remove(); el.dataset.tunnus = opts.tunnus; }
+    $('ilmoitukset').appendChild(el);
+    return el;
+  }
+  function viestiEl(v) {
+    const el = document.createElement('article');
+    el.className = 'viesti ' + ({ Jänis: 'janis', Kettu: 'kettu', Torni: 'torni' }[v.kuka]);
+    const k = document.createElement('div'); k.className = 'kuka'; k.textContent = v.kuka + ' · ' + v.aika;
+    const t = document.createElement('div'); t.className = 'teksti'; t.innerHTML = md(v.teksti);
+    el.append(k, t);
+    return el;
+  }
+  function piirra() {
+    const box = $('viestit');
+    box.textContent = '';
+    if (!S.yhteys) {
+      const w = document.createElement('section'); w.className = 'tervetuloa';
+      w.innerHTML = '<h2>Torni odottaa</h2><p>Tämä on Ketun ja Jäniksen varaovi pesään. Kettu herää täällä API:n kautta ja tuo mukanaan tornikirjan, ja jokainen viesti tallentuu pesään.</p><p>Avaa asetukset ja liitä OpenRouter-avain, GitHub-tunnus ja pesärepon nimi. Ne jäävät vain tähän selaimeen.</p>';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ensisijainen'; b.textContent = 'avaa asetukset';
+      b.addEventListener('click', avaaAsetukset); w.appendChild(b); box.appendChild(w);
+      return;
+    }
+    if (!S.viestit.length) {
+      const w = document.createElement('section'); w.className = 'tervetuloa';
+      w.innerHTML = '<h2>Torni on auki</h2><p>Tornikirja on ladattu. Kirjoita Ketulle, kun olet valmis.</p>';
+      box.appendChild(w);
+    }
+    S.viestit.forEach(v => box.appendChild(viestiEl(v)));
+  }
+  function arvioi() { return Math.round((S.ohje.length + S.kirja.length + S.siirto.length + S.viestit.reduce((a, v) => a + v.teksti.length + 40, 0)) / 3); }
+  function mittari() {
+    const n = S.muisti || arvioi(), osuus = Math.min(1, n / (A.raja || 500000));
+    $('mPalkki').style.width = (osuus * 100).toFixed(1) + '%';
+    $('mTeksti').textContent = 'muisti ' + n.toLocaleString('fi-FI') + ' / ' + Number(A.raja).toLocaleString('fi-FI') + (S.muisti ? '' : ' (arvio)');
+    $('mittari').classList.toggle('lahella', osuus >= 0.8);
+    $('tKulut').textContent = S.kulut ? 'tämä istunto $' + S.kulut.toFixed(2) : '';
+    if (osuus >= 0.8 && S.yhteys) ilmoita('Muisti on yli 80 % rajasta. Kun haluat, pyydä Kettua kirjoittamaan tornikirje, niin seuraava istunto alkaa siitä.', { nappi: 'pyydä tornikirje', toiminto: tornikirje, tunnus: 'raja' });
+  }
+  function yhteysTila(t) { $('tYhteys').textContent = t; }
+  function lukitse(on) {
+    S.kaynnissa = on;
+    $('laheta').textContent = on ? 'Pysäytä' : 'Lähetä';
+    ['nKirje', 'nUusi'].forEach(id => { $(id).disabled = on; });
+  }
+  function rullaa() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+
+  // ---------- torni auki ----------
+  async function avaa() {
+    S.yhteys = false; piirra();
+    if (!A.orKey || !A.ghToken || !A.repo) { yhteysTila('Asetukset puuttuvat'); return; }
+    yhteysTila('Avataan tornia…');
+    try {
+      const [ohje, kirja] = await Promise.all([ghLue('torni/ohje.md'), ghLue('torni/tornikirja.md')]);
+      if (kirja == null) throw new Error('pesästä ei löydy tiedostoa torni/tornikirja.md');
+      S.ohje = ohje || 'Olet Kettu, ja tämä on Ketun torni.'; S.kirja = kirja;
+      let polku = store.get(AVAIN.istunto, null), teksti = polku ? await ghLue(polku) : null;
+      if (teksti == null) { polku = null; }
+      if (!polku) {
+        const vanhat = (await ghListaa('torni/keskustelu')).filter(p => p.endsWith('.md')).sort();
+        if (vanhat.length) { polku = vanhat[vanhat.length - 1]; teksti = await ghLue(polku); }
+      }
+      if (polku && teksti != null) {
+        const j = jasenna(teksti);
+        S.istunto = polku; S.meta = j.meta; S.viestit = j.viestit;
+        S.meta.alku = S.meta.alku || polku.replace(/^.*\//, '').replace(/\.md$/, '');
+        await rakennaSiirto();
+      } else {
+        await aloitaIstunto(null, null);
+      }
+      store.set(AVAIN.istunto, S.istunto);
+      S.yhteys = true; S.muisti = 0; S.kulut = 0;
+      yhteysTila('Torni auki · istunto ' + S.istunto.replace(/^.*\//, '').replace(/\.md$/, ''));
+      piirra(); mittari(); rullaa();
+    } catch (e) {
+      yhteysTila('Torni ei auennut');
+      ilmoita('Tornia ei saatu auki: ' + (e.message || e), { virhe: true, tunnus: 'avaus' });
+    }
+  }
+  async function rakennaSiirto() {
+    S.siirto = '';
+    const osat = [];
+    if (S.meta.kirje) { const k = await ghLue(S.meta.kirje); if (k) osat.push('## Edellisen istunnon tornikirje\n\n' + k.trim()); }
+    if (S.meta.edellinen) {
+      const t = await ghLue(S.meta.edellinen);
+      if (t) osat.push('## Edellisen istunnon loppu sanasta sanaan\n\n' + (t.length > SIIRTO_MERKIT ? '…' + t.slice(-SIIRTO_MERKIT) : t));
+    }
+    if (osat.length) S.siirto = osat.join('\n\n');
+  }
+  async function aloitaIstunto(edellinen, kirje) {
+    // Uusi istunto saa aina oman tiedostonsa: vanhaa ei koskaan kirjoiteta yli.
+    let nimi = tiedostoAika(Date.now());
+    for (let n = 2; (await ghLue('torni/keskustelu/' + nimi + '.md')) != null; n++) nimi = tiedostoAika(Date.now()) + '-' + n;
+    S.istunto = 'torni/keskustelu/' + nimi + '.md';
+    S.meta = { alku: nimi };
+    if (edellinen) S.meta.edellinen = edellinen;
+    if (kirje) S.meta.kirje = kirje;
+    S.viestit = []; S.muisti = 0; S.kulut = 0;
+    await rakennaSiirto();
+    await tallenna('uusi istunto');
+    store.set(AVAIN.istunto, S.istunto);
+  }
+
+  // ---------- keskustelu ----------
+  async function puhu(kuka, teksti, kirjeeksi) {
+    if (S.kaynnissa || !S.yhteys) return;
+    lukitse(true);
+    S.viestit.push({ kuka, aika: leima(Date.now()), teksti });
+    piirra(); rullaa();
+    try { await tallenna(kuka === 'Torni' ? 'tornin viesti' : 'Jäniksen viesti'); }
+    catch (e) { ilmoita('Viestiä ei saatu tallennettua pesään: ' + e.message + ' Keskustelu jatkuu, ja yritän uudelleen vastauksen jälkeen.', { virhe: true, tunnus: 'tallennus' }); }
+    const vastaus = { kuka: 'Kettu', aika: leima(Date.now()), teksti: '' };
+    const el = viestiEl(vastaus); el.classList.add('odottaa'); $('viestit').appendChild(el); rullaa();
+    const tEl = el.querySelector('.teksti');
+    S.keskeytys = new AbortController();
+    let piirto = 0;
+    try {
+      const usage = await kutsu(apiViestit(), d => {
+        vastaus.teksti += d;
+        const nyt = performance.now();
+        if (nyt - piirto > 60) { piirto = nyt; tEl.innerHTML = md(vastaus.teksti); }
+      }, S.keskeytys.signal);
+      if (usage) {
+        const cached = (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0;
+        S.muisti = (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
+        if (typeof usage.cost === 'number') S.kulut += usage.cost;
+        yhteysTila('Torni auki · välimuistista ' + cached.toLocaleString('fi-FI') + ' tokenia');
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') ilmoita(e.message || String(e), { virhe: true, tunnus: 'kutsu' });
+    }
+    el.classList.remove('odottaa');
+    S.keskeytys = null;
+    if (vastaus.teksti.trim()) {
+      vastaus.aika = leima(Date.now());
+      S.viestit.push(vastaus);
+      piirra(); rullaa();
+      try { await tallenna('Ketun vastaus'); }
+      catch (e) { ilmoita('Vastausta ei saatu tallennettua pesään: ' + e.message, { virhe: true, tunnus: 'tallennus' }); }
+    } else {
+      el.remove();
+    }
+    lukitse(false);
+    mittari();
+    return vastaus.teksti.trim();
+  }
+  async function laheta() {
+    const t = $('syote').value.trim();
+    if (!t) return;
+    $('syote').value = ''; koko();
+    await puhu('Jänis', t);
+    $('syote').focus();
+  }
+  async function tornikirje() {
+    if (S.kaynnissa || !S.yhteys) return;
+    if (!confirm('Pyydetäänkö Kettua kirjoittamaan tornikirje? Sen jälkeen alkaa uusi istunto, joka alkaa kirjeestä ja tämän istunnon lopusta.')) return;
+    const vanha = S.istunto;
+    const kirje = await puhu('Torni', 'Muistiraja lähestyy, tai Jänis pyysi tornikirjettä. Kirjoita tornikirje seuraavalle istunnolle omin sanoin: mitä tässä istunnossa tapahtui, mitä lupasit ja miksi, ja mitä haluat seuraavan Ketun tietävän ensimmäiseksi.');
+    if (!kirje) return;
+    const kirjePolku = 'torni/kirjeet/' + vanha.replace(/^.*\//, '');
+    try {
+      await ghKirjoita(kirjePolku, '# Tornikirje · ' + leima(Date.now()) + '\n\n' + kirje + '\n', 'Ketun torni: tornikirje');
+      await aloitaIstunto(vanha, kirjePolku);
+      yhteysTila('Torni auki · uusi istunto kirjeen jälkeen');
+      piirra(); mittari();
+    } catch (e) { ilmoita('Tornikirjettä ei saatu tallennettua: ' + e.message, { virhe: true }); }
+  }
+  async function uusiIstunto() {
+    if (S.kaynnissa || !S.yhteys) return;
+    if (!confirm('Aloitetaanko uusi istunto ilman tornikirjettä? Se alkaa tämän istunnon lopusta sanasta sanaan.')) return;
+    try { await aloitaIstunto(S.istunto, null); yhteysTila('Torni auki · uusi istunto'); piirra(); mittari(); }
+    catch (e) { ilmoita('Uutta istuntoa ei saatu aloitettua: ' + e.message, { virhe: true }); }
+  }
+
+  // ---------- asetukset ----------
+  function avaaAsetukset() {
+    $('aKey').value = A.orKey; $('aGh').value = A.ghToken; $('aRepo').value = A.repo;
+    $('aMalli').value = A.malli; $('aRaja').value = A.raja; $('aTulos').textContent = '';
+    $('dAsetukset').showModal();
+  }
+  function lueKentat() {
+    const repo = $('aRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+    return { orKey: $('aKey').value.trim(), ghToken: $('aGh').value.trim(), repo, malli: $('aMalli').value.trim() || OLETUS.malli,
+             raja: Math.max(50000, Math.min(1000000, parseInt($('aRaja').value, 10) || OLETUS.raja)) };
+  }
+  async function testaa() {
+    const vanha = A; A = Object.assign({}, A, lueKentat());
+    const out = [];
+    try {
+      const r = await fetch(GH + '/repos/' + A.repo, { headers: ghOts({ Accept: 'application/vnd.github+json' }), cache: 'no-store' });
+      if (!r.ok) throw await ghVirhe(r);
+      const j = await r.json();
+      out.push('GitHub: pesärepo löytyi' + (j.private ? ' (yksityinen).' : '. Huom: repo on julkinen!'));
+      const k = await ghLue('torni/tornikirja.md');
+      out.push(k == null ? 'Tornikirjaa ei löytynyt pesästä.' : 'Tornikirja löytyi (' + k.length.toLocaleString('fi-FI') + ' merkkiä).');
+    } catch (e) { out.push('GitHub: ' + e.message); }
+    try {
+      const r = await fetch(OR + '/key', { headers: { Authorization: 'Bearer ' + A.orKey } });
+      if (!r.ok) throw new Error(orVirhe(r.status, await r.text().catch(() => '')));
+      out.push('OpenRouter: avain toimii.');
+    } catch (e) { out.push('OpenRouter: ' + e.message); }
+    A = vanha;
+    $('aTulos').textContent = out.join('\n');
+  }
+
+  // ---------- tapahtumat ----------
+  function koko() { const t = $('syote'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + 'px'; }
+  $('syote').addEventListener('input', koko);
+  $('syote').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); laheta(); } });
+  $('lomake').addEventListener('submit', e => { e.preventDefault(); if (S.kaynnissa) { if (S.keskeytys) S.keskeytys.abort(); } else laheta(); });
+  $('nAsetukset').addEventListener('click', avaaAsetukset);
+  $('nKirje').addEventListener('click', tornikirje);
+  $('nUusi').addEventListener('click', uusiIstunto);
+  $('nKirja').addEventListener('click', () => {
+    $('kirjaTeksti').textContent = S.kirja ? (S.ohje + '\n\n---\n\n' + S.kirja) : 'Tornikirja latautuu, kun torni on auki.';
+    $('dKirja').showModal();
+  });
+  $('kirjaSulje').addEventListener('click', () => $('dKirja').close());
+  $('aPeru').addEventListener('click', () => $('dAsetukset').close());
+  $('aTestaa').addEventListener('click', testaa);
+  $('aTallenna').addEventListener('click', () => {
+    A = Object.assign({}, A, lueKentat());
+    store.set(AVAIN.asetukset, A);
+    $('dAsetukset').close();
+    avaa();
+  });
+
+  piirra(); mittari();
+  avaa();
+})();
+</script>
+</body>
+</html>
