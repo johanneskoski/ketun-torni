@@ -285,8 +285,8 @@ dialog::backdrop { background: #0009; }
 
   // ---------- OpenRouter ----------
   function apiViestit() {
-    const sys = [{ type: 'text', text: S.ohje + '\n\n---\n\n' + S.kirja, cache_control: { type: 'ephemeral' } }];
-    if (S.siirto) sys.push({ type: 'text', text: S.siirto, cache_control: { type: 'ephemeral' } });
+    const sys = [{ type: 'text', text: S.ohje + '\n\n---\n\n' + S.kirja, cache_control: { type: 'ephemeral', ttl: '1h' } }];
+    if (S.siirto) sys.push({ type: 'text', text: S.siirto, cache_control: { type: 'ephemeral', ttl: '1h' } });
     const out = [];
     S.viestit.forEach(v => {
       const rooli = v.kuka === 'Kettu' ? 'assistant' : 'user';
@@ -295,7 +295,7 @@ dialog::backdrop { background: #0009; }
       if (ed && ed.role === rooli) ed.content += '\n\n' + t; else out.push({ role: rooli, content: t });
     });
     const viim = out[out.length - 1];
-    if (viim && viim.role === 'user') viim.content = [{ type: 'text', text: viim.content, cache_control: { type: 'ephemeral' } }];
+    if (viim && viim.role === 'user') viim.content = [{ type: 'text', text: viim.content, cache_control: { type: 'ephemeral', ttl: '1h' } }];
     return [{ role: 'system', content: sys }].concat(out);
   }
   function orVirhe(status, raw) {
