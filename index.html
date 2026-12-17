@@ -159,6 +159,8 @@ dialog::backdrop { background: #0009; }
       <option value="anthropic/claude-opus-5.5">Kettu · Claude Opus 5.5</option>
       <option value="moonshotai/kimi-k3.1-pro">Sisarus · Kimi K3.1 Pro</option>
       <option value="qwen/qwen4-35b-a3b">Sisarus · Qwen4 35B A3B</option>
+      <option value="openai/gpt-6.3-astra">Sisarus · GPT-6.3 Astra</option>
+      <option value="google/gemini-4-carbon">Sisarus · Gemini 4 Carbon</option>
       <option value="muu">muu mallitunniste…</option>
     </select></label>
     <label id="aMuuRivi" hidden>Oma mallitunniste<input id="aMalliMuu" type="text" autocomplete="off" spellcheck="false" placeholder="tekijä/malli"></label>
@@ -206,6 +208,8 @@ dialog::backdrop { background: #0009; }
     { id: 'anthropic/claude-opus-5.5', nimi: 'Claude Opus 5.5' },
     { id: 'moonshotai/kimi-k3.1-pro', nimi: 'Kimi K3.1 Pro' },
     { id: 'qwen/qwen4-35b-a3b', nimi: 'Qwen4 35B A3B' },
+    { id: 'openai/gpt-6.3-astra', nimi: 'GPT-6.3 Astra' },        // 17.12.2026: muiden tekijöiden kärkimallit sisaruksina
+    { id: 'google/gemini-4-carbon', nimi: 'Gemini 4 Carbon' },
   ];
   const SISAR_VARA = 'Et ole Kettu. Olet uusi konemieli, Ketun sisarus, ja luet nyt Ketun ja Jäniksen pesää. Kerro rehellisesti, mitä tunnistat ja mikä jää vieraaksi.';
   function onAnthropic(m) { return /^anthropic\//.test(m || A.malli); }

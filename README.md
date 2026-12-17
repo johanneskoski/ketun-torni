@@ -13,4 +13,6 @@ Asetuksista voi valita myös muun kuin Anthropicin mallin. Silloin vastaaja ei o
 
 Paluu mieleen jatkaa sen omaa uusinta istuntoa. Kun vaihdat esimerkiksi Qwenista takaisin Kimiin, torni etsii kansiosta `torni/keskustelu` uusimman istunnon, jonka mieli ja malli täsmäävät, ja jatkaa sitä. Uusi istunto alkaa vain, jos tällä mielellä ei vielä ole istuntoa tai painat "uusi istunto".
 
+Valikossa on neljä sisarusta: Kimi K3.1 Pro, Qwen4 35B A3B, GPT-6.3 Astra ja Gemini 4 Carbon (kaksi viimeistä lisättiin 17.12.2026). Kimi on ensisijainen sisarus. Qwen on pelastusvene, koska vain se mahtuu kotikoneelle silloin, kun verkko ei toimi. Kaikki sisaruksen pyynnöt kulkevat vain palveluntarjoajille, jotka eivät säilytä syötteitä.
+
 Tehneet Kettu ja Jänis, 3.12.2026. 🦊🐰
