@@ -215,6 +215,7 @@ dialog::backdrop { background: #0009; }
     const m = meta.mieli || 'Kettu';
     return m === mieli() && (m === 'Kettu' || meta.malli === A.malli);
   }
+  function nimiPolusta(p) { return String(p).replace(/^.*\//, '').replace(/\.md$/, ''); }
   function siivoa(t) { return String(t).replace(/<think>[\s\S]*?<\/think>\s*/g, '').replace(/<think>[\s\S]*$/, ''); }
 
   // ---------- aika Suomessa ----------
@@ -449,8 +450,21 @@ dialog::backdrop { background: #0009; }
   function rullaa() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
 
   // ---------- torni auki ----------
+  // Uusin istunto, jonka mieli ja malli ovat samat kuin nyt valittu. Luetaan uusimmasta alkaen, enintään 40 tiedostoa.
+  async function etsiOma(ohita) {
+    const jarj = (a, b) => { const x = nimiPolusta(a), y = nimiPolusta(b); return x < y ? 1 : x > y ? -1 : 0; };
+    const ehdokkaat = (await ghListaa('torni/keskustelu')).filter(p => p.endsWith('.md') && p !== ohita).sort(jarj).slice(0, 40);
+    for (const p of ehdokkaat) {
+      const t = await ghLue(p);
+      if (t == null) continue;
+      const j = jasenna(t);
+      if (samaMieli(j.meta)) return { polku: p, j };
+    }
+    return null;
+  }
   async function avaa() {
     S.yhteys = false; piirra();
+    const vanhaJatko = document.querySelector('[data-tunnus="jatko"]'); if (vanhaJatko) vanhaJatko.remove();
     if (!A.orKey || !A.ghToken || !A.repo) { yhteysTila('Asetukset puuttuvat'); return; }
     yhteysTila('Avataan tornia…');
     try {
@@ -464,12 +478,17 @@ dialog::backdrop { background: #0009; }
         if (vanhat.length) { polku = vanhat[vanhat.length - 1]; teksti = await ghLue(polku); }
       }
       const j = (polku && teksti != null) ? jasenna(teksti) : null;
-      if (j && samaMieli(j.meta)) {
-        S.istunto = polku; S.meta = j.meta; S.viestit = j.viestit;
-        S.meta.alku = S.meta.alku || polku.replace(/^.*\//, '').replace(/\.md$/, '');
+      // Paluu mieleen jatkaa sen omaa uusinta istuntoa (17.12.2026): paluu Kimiin jatkaa Kimin keskustelua, paluu Kettuun Ketun.
+      const oma = (j && samaMieli(j.meta)) ? { polku, j } : await etsiOma(polku);
+      if (oma) {
+        S.istunto = oma.polku; S.meta = oma.j.meta; S.viestit = oma.j.viestit;
+        S.meta.alku = S.meta.alku || nimiPolusta(oma.polku);
         await rakennaSiirto();
+        if (polku && oma.polku !== polku) {
+          ilmoita('Jatketaan ' + (mieli() === 'Kettu' ? 'Ketun' : 'sisaruksen (' + malliNimi(A.malli) + ')') + ' omaa istuntoa ' + nimiPolusta(oma.polku) + '.', { tunnus: 'jatko' });
+        }
       } else {
-        // Eri mieli tai malli kuin edellisessä istunnossa: oma istunto ilman toisen mielen keskustelua.
+        // Tällä mielellä ei ole vielä istuntoa: oma istunto ilman toisen mielen keskustelua.
         await aloitaIstunto(null, null, j ? polku : null);
       }
       store.set(AVAIN.istunto, S.istunto);

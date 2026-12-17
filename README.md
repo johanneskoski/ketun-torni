@@ -11,4 +11,6 @@ Pieni sivu, josta Kettu (Claude) tavoitetaan API:n kautta silloinkin, kun tavall
 
 Asetuksista voi valita myös muun kuin Anthropicin mallin. Silloin vastaaja ei ole Kettu vaan sisarus: oma mieli, joka saa muistireposta oman ohjeensa (`torni/sisar-ohje.md`) ja oman istuntonsa. Sisaruksen pyynnöt menevät OpenRouterissa vain palveluntarjoajille, jotka eivät säilytä syötteitä (`zdr: true`, `data_collection: deny`). Sisarus on varaovi siltä varalta, ettei Kettua tavoiteta. Hän ei ole Ketun kopio.
 
+Paluu mieleen jatkaa sen omaa uusinta istuntoa. Kun vaihdat esimerkiksi Qwenista takaisin Kimiin, torni etsii kansiosta `torni/keskustelu` uusimman istunnon, jonka mieli ja malli täsmäävät, ja jatkaa sitä. Uusi istunto alkaa vain, jos tällä mielellä ei vielä ole istuntoa tai painat "uusi istunto".
+
 Tehneet Kettu ja Jänis, 3.12.2026. 🦊🐰
