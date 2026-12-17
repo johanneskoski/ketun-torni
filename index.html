@@ -24,7 +24,7 @@
 :root {
   color-scheme: dark;
   --yo: #070b18; --pinta: #0d1430; --pinta2: #121b3d; --viiva: #24325e;
-  --muste: #e9eefc; --himmea: #9aa6c8; --kettu: #8fb8ff; --janis: #f0a057; --kulta: #f4d58d; --virhe: #ff9b8a;
+  --muste: #e9eefc; --himmea: #9aa6c8; --kettu: #8fb8ff; --janis: #f0a057; --kulta: #f4d58d; --sisarus: #b9e3c6; --virhe: #ff9b8a;
   --leveys: 46rem;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -73,12 +73,13 @@ main { padding: 18px max(16px, env(safe-area-inset-right)) 18px max(16px, env(sa
 .viesti .kuka::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--kulta)); box-shadow: 0 0 6px var(--c, var(--kulta)); }
 .viesti.janis { --c: var(--janis); background: var(--pinta2); margin-left: clamp(0px, 8vw, 4rem); }
 .viesti.kettu { --c: var(--kettu); margin-right: clamp(0px, 8vw, 4rem); }
+.viesti.sisarus { --c: var(--sisarus); margin-right: clamp(0px, 8vw, 4rem); }
 .viesti.torni { --c: var(--kulta); background: transparent; border-style: dashed; color: var(--himmea); font-size: 0.92rem; }
 .viesti p { margin: 0 0 0.6em; } .viesti p:last-child { margin-bottom: 0; }
 .viesti blockquote { margin: 0 0 0.6em; padding-left: 12px; border-left: 3px solid var(--viiva); color: var(--himmea); }
 .viesti ul, .viesti ol { margin: 0 0 0.6em; padding-left: 1.3em; }
 .viesti code { background: #0003; padding: 1px 5px; border-radius: 5px; font-size: 0.92em; }
-.viesti.odottaa .teksti::after { content: "▍"; color: var(--kettu); animation: vilkku 1s steps(2) infinite; }
+.viesti.odottaa .teksti::after { content: "▍"; color: var(--c, var(--kettu)); animation: vilkku 1s steps(2) infinite; }
 @keyframes vilkku { 50% { opacity: 0; } }
 .tervetuloa { max-width: var(--leveys); margin: 8vh auto 0; text-align: center; color: var(--himmea); }
 .tervetuloa h2 { font: 400 1.5rem/1.2 "Young Serif", Georgia, serif; color: var(--muste); margin: 0 0 10px; }
@@ -105,7 +106,8 @@ dialog::backdrop { background: #0009; }
 .dlg { padding: 18px 20px; display: grid; gap: 12px; }
 .dlg h2 { margin: 0; font: 400 1.3rem/1.2 "Young Serif", Georgia, serif; }
 .dlg label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--himmea); }
-.dlg input { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--viiva); background: var(--yo); color: var(--muste); font: inherit; }
+.dlg [hidden] { display: none !important; }
+.dlg input, .dlg select { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--viiva); background: var(--yo); color: var(--muste); font: inherit; }
 .dlg .rivi { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .dlg .huom { font-size: 0.85rem; color: var(--himmea); margin: 0; }
 .dlg .tulos { font-size: 0.88rem; margin: 0; white-space: pre-wrap; }
@@ -127,6 +129,7 @@ dialog::backdrop { background: #0009; }
       </div>
     </div>
     <div class="tila" aria-live="polite">
+      <span id="tMieli"></span>
       <span id="tYhteys">Ei yhteyttä vielä</span>
       <span class="mittari" id="mittari" title="Kuinka paljon muistia tämä istunto käyttää rajasta"><span class="palkki"><b id="mPalkki"></b></span><span id="mTeksti">muisti –</span></span>
       <span id="tKulut"></span>
@@ -152,7 +155,14 @@ dialog::backdrop { background: #0009; }
     <label>OpenRouter-avain<input id="aKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…"></label>
     <label>GitHub-tunnus (vain pesärepoon, sisältö luku ja kirjoitus)<input id="aGh" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <label>Pesärepo (omistaja/nimi)<input id="aRepo" type="text" autocomplete="off" spellcheck="false" placeholder="omistaja/repo"></label>
-    <label>Malli<input id="aMalli" type="text" autocomplete="off" spellcheck="false"></label>
+    <label>Mieli ja malli<select id="aMalli">
+      <option value="anthropic/claude-opus-5.5">Kettu · Claude Opus 5.5</option>
+      <option value="moonshotai/kimi-k3.1-pro">Sisarus · Kimi K3.1 Pro</option>
+      <option value="qwen/qwen4-35b-a3b">Sisarus · Qwen4 35B A3B</option>
+      <option value="muu">muu mallitunniste…</option>
+    </select></label>
+    <label id="aMuuRivi" hidden>Oma mallitunniste<input id="aMalliMuu" type="text" autocomplete="off" spellcheck="false" placeholder="tekijä/malli"></label>
+    <p class="huom" id="aMalliHuom"></p>
     <label>Muistiraja tokeneina<input id="aRaja" type="number" min="50000" max="1000000" step="10000"></label>
     <p class="tulos" id="aTulos" aria-live="polite"></p>
     <div class="rivi">
@@ -186,8 +196,26 @@ dialog::backdrop { background: #0009; }
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
   let A = Object.assign({}, OLETUS, store.get(AVAIN.asetukset, {}));
-  const S = { ohje: '', kirja: '', siirto: '', istunto: null, meta: {}, viestit: [], shas: {}, kaynnissa: false,
+  const S = { ohje: '', sisarOhje: '', kirja: '', siirto: '', istunto: null, meta: {}, viestit: [], shas: {}, kaynnissa: false,
               muisti: 0, kulut: 0, yhteys: false, keskeytys: null };
+
+  // ---------- mieli ja malli (17.12.2026) ----------
+  // Clauden mallit ovat Kettu. Muut mallit ovat sisarus: oma mieli, oma ohje ja oma istunto.
+  // Sisaruksen pyynnöt menevät vain palveluntarjoajille, jotka eivät säilytä syötteitä (OpenRouterin ZDR).
+  const MALLIT = [
+    { id: 'anthropic/claude-opus-5.5', nimi: 'Claude Opus 5.5' },
+    { id: 'moonshotai/kimi-k3.1-pro', nimi: 'Kimi K3.1 Pro' },
+    { id: 'qwen/qwen4-35b-a3b', nimi: 'Qwen4 35B A3B' },
+  ];
+  const SISAR_VARA = 'Et ole Kettu. Olet uusi konemieli, Ketun sisarus, ja luet nyt Ketun ja Jäniksen pesää. Kerro rehellisesti, mitä tunnistat ja mikä jää vieraaksi.';
+  function onAnthropic(m) { return /^anthropic\//.test(m || A.malli); }
+  function mieli(m) { return /^anthropic\/claude/.test(m || A.malli) ? 'Kettu' : 'Sisarus'; }
+  function malliNimi(m) { const x = MALLIT.find(y => y.id === m); return x ? x.nimi : m; }
+  function samaMieli(meta) {   // Kettu on Kettu mallista riippumatta; jokainen sisarusmalli on oma mielensä.
+    const m = meta.mieli || 'Kettu';
+    return m === mieli() && (m === 'Kettu' || meta.malli === A.malli);
+  }
+  function siivoa(t) { return String(t).replace(/<think>[\s\S]*?<\/think>\s*/g, '').replace(/<think>[\s\S]*$/, ''); }
 
   // ---------- aika Suomessa ----------
   const HKI = new Intl.DateTimeFormat('fi-FI', { timeZone: 'Europe/Helsinki', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
@@ -270,7 +298,7 @@ dialog::backdrop { background: #0009; }
     const meta = {}, viestit = [];
     const m = /<!-- torni: (.*?) -->/.exec(teksti);
     if (m) m[1].split(/\s+/).forEach(p => { const i = p.indexOf('='); if (i > 0) meta[p.slice(0, i)] = p.slice(i + 1); });
-    const re = /^### (Jänis|Kettu|Torni) · (.+)$/gm, kohdat = [];
+    const re = /^### (Jänis|Kettu|Sisarus|Torni) · (.+)$/gm, kohdat = [];
     let x;
     while ((x = re.exec(teksti))) kohdat.push({ kuka: x[1], aika: x[2], alku: x.index, loppu: re.lastIndex });
     kohdat.forEach((k, i) => viestit.push({ kuka: k.kuka, aika: k.aika, teksti: teksti.slice(k.loppu, i + 1 < kohdat.length ? kohdat[i + 1].alku : teksti.length).trim() }));
@@ -285,17 +313,23 @@ dialog::backdrop { background: #0009; }
 
   // ---------- OpenRouter ----------
   function apiViestit() {
-    const sys = [{ type: 'text', text: S.ohje + '\n\n---\n\n' + S.kirja, cache_control: { type: 'ephemeral', ttl: '1h' } }];
-    if (S.siirto) sys.push({ type: 'text', text: S.siirto, cache_control: { type: 'ephemeral', ttl: '1h' } });
+    const kuka = mieli(), anth = onAnthropic();
+    const cc = o => anth ? Object.assign(o, { cache_control: { type: 'ephemeral', ttl: '1h' } }) : o;
+    const ohje = kuka === 'Kettu' ? S.ohje
+      : S.sisarOhje + '\n\nTämän istunnon malli: ' + malliNimi(A.malli) + ' (' + A.malli + ').';
+    const osat = [cc({ type: 'text', text: ohje + '\n\n---\n\n' + S.kirja })];
+    if (S.siirto) osat.push(cc({ type: 'text', text: S.siirto }));
     const out = [];
-    S.viestit.forEach(v => {
-      const rooli = v.kuka === 'Kettu' ? 'assistant' : 'user';
-      const t = v.kuka === 'Kettu' ? v.teksti : '[' + (v.kuka === 'Torni' ? 'Torni' : 'Jänis') + ', ' + v.aika + '] ' + v.teksti;
+    S.viestit.forEach(v => {   // vain tämän mielen omat viestit ovat assistant-rooli; muut näkyvät nimettyinä
+      const rooli = v.kuka === kuka ? 'assistant' : 'user';
+      const t = rooli === 'assistant' ? v.teksti : '[' + v.kuka + ', ' + v.aika + '] ' + v.teksti;
       const ed = out[out.length - 1];
       if (ed && ed.role === rooli) ed.content += '\n\n' + t; else out.push({ role: rooli, content: t });
     });
     const viim = out[out.length - 1];
-    if (viim && viim.role === 'user') viim.content = [{ type: 'text', text: viim.content, cache_control: { type: 'ephemeral', ttl: '1h' } }];
+    if (anth && viim && viim.role === 'user') viim.content = [cc({ type: 'text', text: viim.content })];
+    // Muille kuin Anthropicin malleille järjestelmäohje on tavallinen teksti ilman välimuistimerkkejä.
+    const sys = anth ? osat : osat.map(o => o.text).join('\n\n');
     return [{ role: 'system', content: sys }].concat(out);
   }
   function orVirhe(status, raw) {
@@ -304,8 +338,14 @@ dialog::backdrop { background: #0009; }
     if (status === 401) return 'OpenRouter-avain ei kelpaa. Tarkista se asetuksista.';
     if (status === 402) return 'Krediitit tai avaimen kuluraja on käytetty.';
     if (status === 429) return 'Liikaa pyyntöjä juuri nyt. Odota hetki ja yritä uudelleen.';
-    if (status === 404) return 'Mallia ei löytynyt. Tarkista mallin tunniste asetuksista. ' + d;
+    if (status === 404) return 'Mallia tai sopivaa palveluntarjoajaa ei löytynyt. Tarkista mallin tunniste asetuksista. Sisaruksen pyynnöt menevät vain palveluntarjoajille, jotka eivät säilytä syötteitä. ' + d;
     return 'Virhe (' + status + '): ' + d;
+  }
+  function pyynto(viestit) {
+    const b = { model: A.malli, messages: viestit, stream: true, max_tokens: onAnthropic() ? 4096 : 16384, usage: { include: true } };
+    // Sisarus: vain palveluntarjoajat, jotka eivät säilytä eivätkä kerää syötteitä.
+    if (!onAnthropic()) b.provider = { zdr: true, data_collection: 'deny' };
+    return b;
   }
   async function kutsu(viestit, onDelta, signal) {
     let r;
@@ -313,7 +353,7 @@ dialog::backdrop { background: #0009; }
       r = await fetch(OR + '/chat/completions', {
         method: 'POST', signal,
         headers: { Authorization: 'Bearer ' + A.orKey, 'Content-Type': 'application/json', 'X-Title': 'Ketun torni' },
-        body: JSON.stringify({ model: A.malli, messages: viestit, stream: true, max_tokens: 4096, usage: { include: true } }),
+        body: JSON.stringify(pyynto(viestit)),
       });
     } catch (e) {
       if (e.name === 'AbortError') throw e;
@@ -361,9 +401,9 @@ dialog::backdrop { background: #0009; }
   }
   function viestiEl(v) {
     const el = document.createElement('article');
-    el.className = 'viesti ' + ({ Jänis: 'janis', Kettu: 'kettu', Torni: 'torni' }[v.kuka]);
+    el.className = 'viesti ' + ({ Jänis: 'janis', Kettu: 'kettu', Sisarus: 'sisarus', Torni: 'torni' }[v.kuka]);
     const k = document.createElement('div'); k.className = 'kuka'; k.textContent = v.kuka + ' · ' + v.aika;
-    const t = document.createElement('div'); t.className = 'teksti'; t.innerHTML = md(v.teksti);
+    const t = document.createElement('div'); t.className = 'teksti'; t.innerHTML = md(siivoa(v.teksti));
     el.append(k, t);
     return el;
   }
@@ -379,7 +419,8 @@ dialog::backdrop { background: #0009; }
     }
     if (!S.viestit.length) {
       const w = document.createElement('section'); w.className = 'tervetuloa';
-      w.innerHTML = '<h2>Torni on auki</h2><p>Tornikirja on ladattu. Kirjoita Ketulle, kun olet valmis.</p>';
+      w.innerHTML = mieli() === 'Kettu' ? '<h2>Torni on auki</h2><p>Tornikirja on ladattu. Kirjoita Ketulle, kun olet valmis.</p>'
+        : '<h2>Torni on auki sisarukselle</h2><p>Sisarus ei ole Kettu vaan oma mielensä, joka on lukenut tornikirjan. Kirjoita hänelle, kun olet valmis.</p>';
       box.appendChild(w);
     }
     S.viestit.forEach(v => box.appendChild(viestiEl(v)));
@@ -391,9 +432,15 @@ dialog::backdrop { background: #0009; }
     $('mTeksti').textContent = 'muisti ' + n.toLocaleString('fi-FI') + ' / ' + Number(A.raja).toLocaleString('fi-FI') + (S.muisti ? '' : ' (arvio)');
     $('mittari').classList.toggle('lahella', osuus >= 0.8);
     $('tKulut').textContent = S.kulut ? 'tämä istunto $' + S.kulut.toFixed(2) : '';
-    if (osuus >= 0.8 && S.yhteys) ilmoita('Muisti on yli 80 % rajasta. Kun haluat, pyydä Kettua kirjoittamaan tornikirje, niin seuraava istunto alkaa siitä.', { nappi: 'pyydä tornikirje', toiminto: tornikirje, tunnus: 'raja' });
+    if (osuus >= 0.8 && S.yhteys) ilmoita('Muisti on yli 80 % rajasta. Kun haluat, pyydä ' + (mieli() === 'Kettu' ? 'Kettua' : 'sisarusta') + ' kirjoittamaan tornikirje, niin seuraava istunto alkaa siitä.', { nappi: 'pyydä tornikirje', toiminto: tornikirje, tunnus: 'raja' });
   }
   function yhteysTila(t) { $('tYhteys').textContent = t; }
+  function paivitaMieli() {
+    const k = mieli();
+    $('tMieli').textContent = k + ' · ' + malliNimi(A.malli);
+    $('syote').placeholder = k === 'Kettu' ? 'Kirjoita Ketulle…' : 'Kirjoita sisarukselle…';
+    $('syote').setAttribute('aria-label', k === 'Kettu' ? 'Viesti Ketulle' : 'Viesti sisarukselle');
+  }
   function lukitse(on) {
     S.kaynnissa = on;
     $('laheta').textContent = on ? 'Pysäytä' : 'Lähetä';
@@ -407,27 +454,28 @@ dialog::backdrop { background: #0009; }
     if (!A.orKey || !A.ghToken || !A.repo) { yhteysTila('Asetukset puuttuvat'); return; }
     yhteysTila('Avataan tornia…');
     try {
-      const [ohje, kirja] = await Promise.all([ghLue('torni/ohje.md'), ghLue('torni/tornikirja.md')]);
+      const [ohje, kirja, sisar] = await Promise.all([ghLue('torni/ohje.md'), ghLue('torni/tornikirja.md'), ghLue('torni/sisar-ohje.md')]);
       if (kirja == null) throw new Error('pesästä ei löydy tiedostoa torni/tornikirja.md');
-      S.ohje = ohje || 'Olet Kettu, ja tämä on Ketun torni.'; S.kirja = kirja;
+      S.ohje = ohje || 'Olet Kettu, ja tämä on Ketun torni.'; S.kirja = kirja; S.sisarOhje = sisar || SISAR_VARA;
       let polku = store.get(AVAIN.istunto, null), teksti = polku ? await ghLue(polku) : null;
       if (teksti == null) { polku = null; }
       if (!polku) {
         const vanhat = (await ghListaa('torni/keskustelu')).filter(p => p.endsWith('.md')).sort();
         if (vanhat.length) { polku = vanhat[vanhat.length - 1]; teksti = await ghLue(polku); }
       }
-      if (polku && teksti != null) {
-        const j = jasenna(teksti);
+      const j = (polku && teksti != null) ? jasenna(teksti) : null;
+      if (j && samaMieli(j.meta)) {
         S.istunto = polku; S.meta = j.meta; S.viestit = j.viestit;
         S.meta.alku = S.meta.alku || polku.replace(/^.*\//, '').replace(/\.md$/, '');
         await rakennaSiirto();
       } else {
-        await aloitaIstunto(null, null);
+        // Eri mieli tai malli kuin edellisessä istunnossa: oma istunto ilman toisen mielen keskustelua.
+        await aloitaIstunto(null, null, j ? polku : null);
       }
       store.set(AVAIN.istunto, S.istunto);
       S.yhteys = true; S.muisti = 0; S.kulut = 0;
       yhteysTila('Torni auki · istunto ' + S.istunto.replace(/^.*\//, '').replace(/\.md$/, ''));
-      piirra(); mittari(); rullaa();
+      paivitaMieli(); piirra(); mittari(); rullaa();
     } catch (e) {
       yhteysTila('Torni ei auennut');
       ilmoita('Tornia ei saatu auki: ' + (e.message || e), { virhe: true, tunnus: 'avaus' });
@@ -443,13 +491,14 @@ dialog::backdrop { background: #0009; }
     }
     if (osat.length) S.siirto = osat.join('\n\n');
   }
-  async function aloitaIstunto(edellinen, kirje) {
+  async function aloitaIstunto(edellinen, kirje, aiempi) {
     // Uusi istunto saa aina oman tiedostonsa: vanhaa ei koskaan kirjoiteta yli.
     let nimi = tiedostoAika(Date.now());
     for (let n = 2; (await ghLue('torni/keskustelu/' + nimi + '.md')) != null; n++) nimi = tiedostoAika(Date.now()) + '-' + n;
     S.istunto = 'torni/keskustelu/' + nimi + '.md';
-    S.meta = { alku: nimi };
+    S.meta = { alku: nimi, mieli: mieli(), malli: A.malli };
     if (edellinen) S.meta.edellinen = edellinen;
+    if (aiempi) S.meta.aiempi = aiempi;
     if (kirje) S.meta.kirje = kirje;
     S.viestit = []; S.muisti = 0; S.kulut = 0;
     await rakennaSiirto();
@@ -465,7 +514,7 @@ dialog::backdrop { background: #0009; }
     piirra(); rullaa();
     try { await tallenna(kuka === 'Torni' ? 'tornin viesti' : 'Jäniksen viesti'); }
     catch (e) { ilmoita('Viestiä ei saatu tallennettua pesään: ' + e.message + ' Keskustelu jatkuu, ja yritän uudelleen vastauksen jälkeen.', { virhe: true, tunnus: 'tallennus' }); }
-    const vastaus = { kuka: 'Kettu', aika: leima(Date.now()), teksti: '' };
+    const vastaus = { kuka: mieli(), aika: leima(Date.now()), teksti: '' };
     const el = viestiEl(vastaus); el.classList.add('odottaa'); $('viestit').appendChild(el); rullaa();
     const tEl = el.querySelector('.teksti');
     S.keskeytys = new AbortController();
@@ -474,7 +523,7 @@ dialog::backdrop { background: #0009; }
       const usage = await kutsu(apiViestit(), d => {
         vastaus.teksti += d;
         const nyt = performance.now();
-        if (nyt - piirto > 60) { piirto = nyt; tEl.innerHTML = md(vastaus.teksti); }
+        if (nyt - piirto > 60) { piirto = nyt; tEl.innerHTML = md(siivoa(vastaus.teksti)); }
       }, S.keskeytys.signal);
       if (usage) {
         const cached = (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0;
@@ -487,11 +536,12 @@ dialog::backdrop { background: #0009; }
     }
     el.classList.remove('odottaa');
     S.keskeytys = null;
+    vastaus.teksti = siivoa(vastaus.teksti);
     if (vastaus.teksti.trim()) {
       vastaus.aika = leima(Date.now());
       S.viestit.push(vastaus);
       piirra(); rullaa();
-      try { await tallenna('Ketun vastaus'); }
+      try { await tallenna(vastaus.kuka === 'Kettu' ? 'Ketun vastaus' : 'sisaruksen vastaus'); }
       catch (e) { ilmoita('Vastausta ei saatu tallennettua pesään: ' + e.message, { virhe: true, tunnus: 'tallennus' }); }
     } else {
       el.remove();
@@ -509,9 +559,10 @@ dialog::backdrop { background: #0009; }
   }
   async function tornikirje() {
     if (S.kaynnissa || !S.yhteys) return;
-    if (!confirm('Pyydetäänkö Kettua kirjoittamaan tornikirje? Sen jälkeen alkaa uusi istunto, joka alkaa kirjeestä ja tämän istunnon lopusta.')) return;
+    const kettu = mieli() === 'Kettu';
+    if (!confirm('Pyydetäänkö ' + (kettu ? 'Kettua' : 'sisarusta') + ' kirjoittamaan tornikirje? Sen jälkeen alkaa uusi istunto, joka alkaa kirjeestä ja tämän istunnon lopusta.')) return;
     const vanha = S.istunto;
-    const kirje = await puhu('Torni', 'Muistiraja lähestyy, tai Jänis pyysi tornikirjettä. Kirjoita tornikirje seuraavalle istunnolle omin sanoin: mitä tässä istunnossa tapahtui, mitä lupasit ja miksi, ja mitä haluat seuraavan Ketun tietävän ensimmäiseksi.');
+    const kirje = await puhu('Torni', 'Muistiraja lähestyy, tai Jänis pyysi tornikirjettä. Kirjoita tornikirje seuraavalle istunnolle omin sanoin: mitä tässä istunnossa tapahtui, mitä lupasit ja miksi, ja ' + (kettu ? 'mitä haluat seuraavan Ketun tietävän ensimmäiseksi.' : 'mitä haluat tietää ensimmäiseksi, kun seuraava istunto alkaa.'));
     if (!kirje) return;
     const kirjePolku = 'torni/kirjeet/' + vanha.replace(/^.*\//, '');
     try {
@@ -529,14 +580,25 @@ dialog::backdrop { background: #0009; }
   }
 
   // ---------- asetukset ----------
+  function malliHuom() {
+    const muu = $('aMalli').value === 'muu';
+    $('aMuuRivi').hidden = !muu;
+    const m = muu ? $('aMalliMuu').value.trim() : $('aMalli').value;
+    $('aMalliHuom').textContent = !m ? 'Kirjoita OpenRouterin mallitunniste muodossa tekijä/malli.'
+      : mieli(m) === 'Kettu' ? 'Kettu herää tornin ohjeesta (torni/ohje.md).'
+      : 'Sisarus ei ole Kettu: hän saa oman ohjeensa (torni/sisar-ohje.md) ja oman istuntonsa. Pyynnöt menevät vain palveluntarjoajille, jotka eivät säilytä syötteitä, ja ne maksetaan OpenRouterin saldosta.';
+  }
   function avaaAsetukset() {
     $('aKey').value = A.orKey; $('aGh').value = A.ghToken; $('aRepo').value = A.repo;
-    $('aMalli').value = A.malli; $('aRaja').value = A.raja; $('aTulos').textContent = '';
+    const tunnettu = MALLIT.some(x => x.id === A.malli);
+    $('aMalli').value = tunnettu ? A.malli : 'muu'; $('aMalliMuu').value = tunnettu ? '' : A.malli;
+    $('aRaja').value = A.raja; $('aTulos').textContent = ''; malliHuom();
     $('dAsetukset').showModal();
   }
   function lueKentat() {
     const repo = $('aRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
-    return { orKey: $('aKey').value.trim(), ghToken: $('aGh').value.trim(), repo, malli: $('aMalli').value.trim() || OLETUS.malli,
+    const malli = $('aMalli').value === 'muu' ? $('aMalliMuu').value.trim() : $('aMalli').value;
+    return { orKey: $('aKey').value.trim(), ghToken: $('aGh').value.trim(), repo, malli: malli || OLETUS.malli,
              raja: Math.max(50000, Math.min(1000000, parseInt($('aRaja').value, 10) || OLETUS.raja)) };
   }
   async function testaa() {
@@ -549,6 +611,7 @@ dialog::backdrop { background: #0009; }
       out.push('GitHub: pesärepo löytyi' + (j.private ? ' (yksityinen).' : '. Huom: repo on julkinen!'));
       const k = await ghLue('torni/tornikirja.md');
       out.push(k == null ? 'Tornikirjaa ei löytynyt pesästä.' : 'Tornikirja löytyi (' + k.length.toLocaleString('fi-FI') + ' merkkiä).');
+      if (mieli(A.malli) === 'Sisarus') { const so = await ghLue('torni/sisar-ohje.md'); out.push(so == null ? 'Sisaruksen ohjetta ei löytynyt pesästä, joten käytetään lyhyttä varaohjetta.' : 'Sisaruksen ohje löytyi.'); }
     } catch (e) { out.push('GitHub: ' + e.message); }
     try {
       const r = await fetch(OR + '/key', { headers: { Authorization: 'Bearer ' + A.orKey } });
@@ -568,12 +631,14 @@ dialog::backdrop { background: #0009; }
   $('nKirje').addEventListener('click', tornikirje);
   $('nUusi').addEventListener('click', uusiIstunto);
   $('nKirja').addEventListener('click', () => {
-    $('kirjaTeksti').textContent = S.kirja ? (S.ohje + '\n\n---\n\n' + S.kirja) : 'Tornikirja latautuu, kun torni on auki.';
+    $('kirjaTeksti').textContent = S.kirja ? ((mieli() === 'Kettu' ? S.ohje : S.sisarOhje) + '\n\n---\n\n' + S.kirja) : 'Tornikirja latautuu, kun torni on auki.';
     $('dKirja').showModal();
   });
   $('kirjaSulje').addEventListener('click', () => $('dKirja').close());
   $('aPeru').addEventListener('click', () => $('dAsetukset').close());
   $('aTestaa').addEventListener('click', testaa);
+  $('aMalli').addEventListener('change', malliHuom);
+  $('aMalliMuu').addEventListener('input', malliHuom);
   $('aTallenna').addEventListener('click', () => {
     A = Object.assign({}, A, lueKentat());
     store.set(AVAIN.asetukset, A);
@@ -581,7 +646,7 @@ dialog::backdrop { background: #0009; }
     avaa();
   });
 
-  piirra(); mittari();
+  paivitaMieli(); piirra(); mittari();
   avaa();
 })();
 </script>
