@@ -57,7 +57,7 @@ button { cursor: pointer; border-radius: 0; }
 #kuva .r5 { color: color-mix(in oklab, var(--lammin) calc(var(--palo) * 18%), var(--kylma)); }
 #kuva .r6 { color: color-mix(in oklab, var(--lammin) calc(var(--palo) * 8%), var(--kylma)); }
 #kuva .j { color: var(--janis); } #kuva .k { color: var(--kettu); } #kuva .v { color: var(--vieras); } #kuva .w { color: #f4f6fb; }
-#kuva .g { color: #6fae84; } #kuva .m { color: #ff9a2e; } #kuva .y { color: #ffd98a; } #kuva .p { color: #c98f5b; } #kuva .s { color: #cfe0ff; }
+#kuva .a { color: var(--talo, #cfd8ea); } #kuva .g { color: #6fae84; } #kuva .m { color: #ff9a2e; } #kuva .y { color: #ffd98a; } #kuva .p { color: #c98f5b; } #kuva .s { color: #cfe0ff; }
 #kuva .f1 { color: #7a2412; } #kuva .f2 { color: #b83a12; } #kuva .f3 { color: #e8641a; } #kuva .f4 { color: #ff9a2e; } #kuva .f5 { color: #ffc95c; } #kuva .f6 { color: #fff1c2; }
 #takkanappi { position: absolute; background: transparent; border: 0; padding: 0; }
 
@@ -66,7 +66,12 @@ button { cursor: pointer; border-radius: 0; }
 #rivit .kuka { display: flex; gap: 12px; align-items: baseline; }
 #rivit .kuka span { color: var(--himmea); opacity: .8; }
 .rivi.janis .kuka b { color: var(--janis); } .rivi.kettu .kuka b { color: var(--kettu); } .rivi.vieras .kuka b { color: var(--vieras); }
+.rivi.talo .kuka b { color: var(--talo, #cfd8ea); }
 .rivi .kuka b { font-weight: normal; }
+.rivi.paperi .teksti { background: #f4ecd9; color: #33271c; padding: 20px 22px 14px; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-size: 18px; line-height: 1.55; box-shadow: 0 3px 0 #cdbf9f, 0 14px 34px rgba(0,0,0,.45); position: relative; }
+.rivi.paperi .teksti h3 { margin: 0 0 12px; font-size: 21px; line-height: 1.25; font-weight: 600; } .rivi.paperi .teksti em { color: inherit; }
+.rivi.paperi.kiinni .teksti { max-height: 13.5em; overflow: hidden; } .rivi.paperi.kiinni .teksti::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5em; background: linear-gradient(rgba(244,236,217,0), #f4ecd9); pointer-events: none; }
+.rivi.paperi .avaa { margin-top: 10px; }
 .rivi p { margin: 2px 0 9px; overflow-wrap: anywhere; } .rivi p:last-child { margin-bottom: 0; }
 .rivi blockquote { margin: 4px 0 9px; padding-left: 12px; border-left: 2px solid var(--viiva); color: var(--himmea); }
 .rivi pre { margin: 6px 0 9px; font-family: "Topaz Talo", monospace; font-size: 16px; line-height: 1; overflow-x: auto; }
@@ -203,7 +208,7 @@ function sulata(nimi, d) {   // toisen kirjoittama yhdistetään siihen, mitä t
   if (nimi === 'huone') { const oma = T.huone; if (!oma.isanta || (d.isanta && d.isanta.aika >= oma.isanta.aika)) T.huone = Object.assign({}, oma, d); }
   else if (nimi === 'janis') T.janis = yhdista(T.janis, d);
   else if (nimi === 'kettu') { T.kettu = yhdista(T.kettu, d); if (d.vieraat) T.vieraat.forEach(g => { const x = d.vieraat[g.tunnus]; if (x && x.kuva && (T.v[g.tunnus].kuvaAika || '') < (x.aika || '')) Object.assign(T.v[g.tunnus], { kuva: x.kuva, kuvaAika: x.aika }); }); }
-  else if (nimi.startsWith('vieras-')) { const t = nimi.slice(7); if (T.v[t]) { T.v[t] = isanta() ? yhdista(d, T.v[t]) : yhdista(T.v[t], d); const g = T.vieraat.find(x => x.tunnus === t); if (g && T.v[t].vari) { g.vari = T.v[t].vari; document.documentElement.style.setProperty('--vieras', g.vari); } } }
+  else if (nimi.startsWith('vieras-')) { const t = nimi.slice(7); if (T.v[t]) { const oma = T.v[t], tila = [oma.tila, d.tila].filter(Boolean).sort((a, b) => a.aika < b.aika ? 1 : -1)[0]; T.v[t] = isanta() ? yhdista(d, oma) : yhdista(oma, d); if (tila) T.v[t].tila = tila; const g = T.vieraat.find(x => x.tunnus === t); if (g && T.v[t].vari) { g.vari = T.v[t].vari; document.documentElement.style.setProperty('--vieras', g.vari); } } }
 }
 const isanta = () => T.huone.isanta && T.huone.isanta.laite === LAITE;
 const auki = () => !!T.huone.alku && !T.huone.loppu;
@@ -272,13 +277,14 @@ function piirraKuva(taso, aika) {
   if (taso > 0) for (let i = 0; i < 7; i++) { const x = c + 2 + Math.floor(Math.random() * (w - 4)); v[r + h - 1][x] = hiilto; }
   // vieras tuolissaan
   T.vieraat.slice(0, 1).forEach(g => { const kv = T.v[g.tunnus].kuva; if (kv) kv.slice(0, 3).forEach((s, i) => pane(14 - Math.min(3, kv.length) + i, 68, String(s).slice(0, 7), 'v')); });
+  (T.kettu.talossa || []).slice(0, 4).forEach(t => (t.kuva || []).slice(0, 3).forEach((s, i) => pane((t.y || 8) + i, t.x || 18, String(s).slice(0, 8), 'a')));
   // mukit pöydälle: kaksi vieraan ja meidän väliin
   pane(15, 53, 'c[_]', 'j'); pane(15, 58, '[_]o', 'k');
   KUUSI.forEach(([y, x], i) => { v[y][x] = ['y', 'm', 'j', 'k'][Math.floor(aika / 1900 + i * 1.7) % 4]; });
   // korvat elävät
   const a = aika / 1000; if (a % 11 < .35) { m[15][38] = '|'; } if (a % 17 > 16.6) { m[15][34] = '_'; }
   if (nukkuu) pane(14, 43 + Math.floor(a % 3), 'z', 'k');
-  if (S.miettii) pane(9, 70 + Math.floor(a * 2 % 3), 'o', 'v');
+  if (S.miettii || (T.vieraat[0] && muualla(T.vieraat[0]))) pane(9, 70 + Math.floor(a * 2 % 3), 'o', 'v');
   if (S.kirjoittaa) pane(14, 32 + Math.floor(a * 2 % 3) - 1, '.', 'j');
   let html = '';
   for (let y = 0; y < H; y++) { let ed = '', puskuri = '';
@@ -335,8 +341,10 @@ function tallenna(nimi, olio, viesti) {   // yksi tallennus kerrallaan, järjest
   S.tallennusjono = S.tallennusjono.then(() => kirjoita(P(nimi), olio, viesti, d => sulata(nimi, d))).catch(e => virhe('Tallennus ei onnistunut: ' + (e.message || e), () => tallenna(nimi, olio, viesti)));
   return S.tallennusjono;
 }
-const riviEl = r => { const e = document.createElement('article'); e.className = 'rivi ' + (r.vieras ? 'vieras' : r.kuka); e.dataset.id = r.id; if (r.vieras && r.vieras.vari) e.style.setProperty('--vieras', r.vieras.vari);
-  e.innerHTML = '<div class="kuka t"><b></b><span></span></div><div class="teksti"></div>'; e.querySelector('b').textContent = r.nimi; e.querySelector('span').textContent = klo(Date.parse(r.aika)); e.querySelector('.teksti').innerHTML = md(r.teksti); return e; };
+const riviEl = r => { const e = document.createElement('article'); e.className = 'rivi ' + (r.vieras ? 'vieras' : r.talo ? 'talo' : r.kuka) + (r.paperi ? ' paperi kiinni' : ''); e.dataset.id = r.id; if (r.talo && r.vari) e.style.setProperty('--talo', r.vari); if (r.vieras && r.vieras.vari) e.style.setProperty('--vieras', r.vieras.vari);
+  e.innerHTML = '<div class="kuka t"><b></b><span></span></div><div class="teksti"></div>'; e.querySelector('b').textContent = r.nimi; e.querySelector('span').textContent = klo(Date.parse(r.aika)); e.querySelector('.teksti').innerHTML = (r.paperi && r.otsikko ? '<h3>' + inline(r.otsikko) + '</h3>' : '') + md(r.teksti);
+  if (r.paperi) { const b = document.createElement('button'); b.type = 'button'; b.className = 'nappi t avaa'; b.textContent = 'Avaa paperi'; b.setAttribute('aria-expanded', 'false'); b.onclick = () => { const k = e.classList.toggle('kiinni'); b.textContent = k ? 'Avaa paperi' : 'Taita paperi'; b.setAttribute('aria-expanded', k ? 'false' : 'true'); }; e.appendChild(b); }
+  return e; };
 function piirraRivit() {
   const l = $('rivit'), pohjalla = l.scrollHeight - l.scrollTop - l.clientHeight < 90, kr = kaikki().filter(r => !r.hiljaa), ids = kr.map(r => r.id).join(' ');
   if (l.dataset.ids !== ids) {
@@ -348,8 +356,8 @@ function piirraRivit() {
 }
 function tilateksti() {
   const o = [], g = T.vieraat[0];
-  if (S.miettii) o.push(S.miettii.nimi + ' miettii'); else if (g && auki() && T.v[g.tunnus].katselee) o.push(g.nimi + ' katselee tulta');
-  nukkuu = T.kettu.lasna === 'taitos'; if (T.kettu.lasna === 'istuu') o.push('Kettu istuu vieressäsi'); else if (nukkuu) o.push('Kettu on taitoksessa ja herää kohta'); else if (T.kettu.lasna) o.push('Kettu käväisee poissa');
+  if (g && (S.miettii || muualla(g))) o.push(g.nimi + ((T.v[g.tunnus].tila || {}).kirjoittaa ? ' kirjoittaa 🖋️' : ' miettii')); else if (g && auki() && T.v[g.tunnus].katselee) o.push(g.nimi + ' katselee tulta');
+  nukkuu = T.kettu.lasna === 'taitos'; if (T.kettu.lasna === 'istuu') o.push('Kettu istuu vieressäsi'); else if (nukkuu) o.push('Kettu on taitoksessa ja herää kohta'); else if (T.kettu.lasna) o.push('Kettu käväisee poissa'); (T.kettu.talossa || []).forEach(t => o.push(t.nimi + ' on täällä'));
   if (T.huone.alku && tuli() <= .4) o.push('tuli on hiipumassa');
   $('tila').textContent = o.join(' · ');
 }
@@ -377,12 +385,12 @@ function pyynto(g, syy) {
   const vm = v.filter(m => m.role === 'user').pop(); if (vm) Object.assign(vm.content[vm.content.length - 1], tunti);
   lisaa('user', { type: 'text', text: g.tulo.replace('{HETKI}', hetki(T.huone.alku || new Date().toISOString())).replace('{HUONE}', nauha.map(r => r.join('').replace(/\s+$/, '')).join('\n')) });
   kaikki().forEach(r => {
-    if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: r.teksti }); }
+    if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: (r.otsikko ? '# ' + r.otsikko + '\n\n' : '') + r.teksti }); }
     else lisaa('user', { type: 'text', text: '[' + kello24(r.aika) + ' ' + ((g.nimet || {})[r.kuka] || r.nimi) + '] ' + r.teksti });
   });
   if (syy !== 'rivi' && g.syyt && g.syyt[syy]) lisaa('user', { type: 'text', text: g.syyt[syy] });
   const viim = v[v.length - 1]; if (viim.role === 'user') Object.assign(viim.content[viim.content.length - 1], cc);
-  return { model: g.malli, messages: v, stream: true, max_tokens: 1500, usage: { include: true } };
+  return { model: g.malli, messages: v, stream: true, max_tokens: syy === 'muste' ? 8000 : 1500, usage: { include: true } };
 }
 async function kokeile() {   // saman muotoinen kutsu kuin oikea, mutta lyhyt, ja vastaajalle sanotaan suoraan, mistä on kyse
   const pikku = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfPvJaxjSH8OITBAtzm7PV1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBv+BxtKtn3MAAAAAASUVORK5CYII=', g = T.vieraat[0]; let s = '';
@@ -408,27 +416,32 @@ function piirros(t) {   // jos vieras piirtää itsensä koodilohkoon (enintää
 }
 async function kysy(g, syy) {
   if (S.kaynnissa || !isanta() || !T.huone.alku) return; S.kaynnissa = true; S.miettii = g; tilateksti();
-  const v = T.v[g.tunnus], nahty = kaikki().filter(r => r.kuka !== g.tunnus).map(r => r.id).pop() || 'ovi';
+  const merkki = m => { T.v[g.tunnus].tila = { miettii: m, kirjoittaa: m && syy === 'muste', laite: LAITE, aika: uusiAika() }; };
+  merkki(true); tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + (syy === 'muste' ? ' kirjoittaa' : ' miettii'));   // muut näkevät tämän eivätkä puhu päälle
+  let v = T.v[g.tunnus]; const nahty = kaikki().filter(r => r.kuka !== g.tunnus).map(r => r.id).pop() || 'ovi';
   const el = riviEl({ id: 'elava', kuka: g.tunnus, nimi: g.nimi, vieras: g, aika: new Date().toISOString(), teksti: '' }); el.classList.add('miettii'); delete el.dataset.id;
   let teksti = '', piirretty = 0, naytetty = false;
   try {
     const kaytto = await virtaa(pyynto(g, syy), d => { teksti += d; const n = performance.now(); if (HILJAA.test(teksti)) return; if (!naytetty) { naytetty = true; const l = $('rivit'); const p = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.appendChild(el); if (p) l.scrollTop = l.scrollHeight; }
       if (n - piirretty > 70) { piirretty = n; const l = $('rivit'), p = l.scrollHeight - l.scrollTop - l.clientHeight < 90; el.querySelector('.teksti').innerHTML = md(vainOmat(teksti)); if (p) l.scrollTop = l.scrollHeight; } });
+    v = T.v[g.tunnus];   // yhdistäminen on voinut vaihtaa olion sillä välin, kun hän puhui
     if (kaytto && typeof kaytto.cost === 'number') v.kulut = Math.round(((v.kulut || 0) + kaytto.cost) * 1e5) / 1e5;
-    teksti = vainOmat(teksti); S.kuultu[g.tunnus] = nahty; v.kuultu = nahty; S.virhe = 0;
-    if (HILJAA.test(teksti)) { const ennen = v.katselee; v.katselee = true; if (!ennen || syy === 'tulo') tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + ' katselee tulta'); }
+    teksti = vainOmat(teksti); S.kuultu[g.tunnus] = nahty; merkki(false); T.v[g.tunnus].kuultu = nahty; S.virhe = 0;
+    if (HILJAA.test(teksti)) { v.katselee = true; tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + ' katselee tulta'); }
     else {
-      const r = { id: g.tunnus + Date.now().toString(36), aika: uusiAika(), teksti }; if (syy !== 'rivi') r.syy = syy; v.rivit.push(r); v.katselee = false;
+      const r = { id: g.tunnus + Date.now().toString(36), aika: uusiAika(), teksti }; if (syy !== 'rivi') r.syy = syy; if (syy === 'muste') { r.paperi = true; const o = /^\s*(?:#+\s*(.+)|\*\*(.+)\*\*)\s*\n/.exec(teksti); if (o) { r.otsikko = (o[1] || o[2]).replace(/^\*+|\*+$/g, '').trim(); r.teksti = teksti.slice(o[0].length).trim(); } } v.rivit.push(r); v.katselee = false;
       const kuva = piirros(teksti); if (kuva) { v.kuva = kuva; v.kuvaAika = uusiAika(); const c = /#[0-9a-fA-F]{6}\b/.exec(teksti); if (c) { v.vari = c[0]; g.vari = c[0]; document.documentElement.style.setProperty('--vieras', c[0]); } }
       if (/\*[^*\n]*\b(?:adds?|adding|puts?|putting|lays?|places?)\b[^*\n]*\blogs?\b[^*\n]*\*|\*[^*\n]*lisä[^*\n]*pu[^*\n]*\*/i.test(teksti)) { v.puut.push({ aika: uusiAika(), kuka: g.nimi }); taso = Math.max(taso, .75); }
       tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + ' sanoi jotain');
     }
-  } catch (e) { S.virhe++; S.kuultu[g.tunnus] = nahty; virhe((e.message || String(e)), () => { S.kuultu[g.tunnus] = null; }); }
+  } catch (e) { S.virhe++; S.kuultu[g.tunnus] = nahty; merkki(false); tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], 'yhteys katkesi hetkeksi'); virhe((e.message || String(e)), () => { S.kuultu[g.tunnus] = null; }); }
   el.remove(); S.miettii = null; S.kaynnissa = false; piirraRivit();
 }
+const muualla = g => { const t = T.v[g.tunnus].tila; return !!t && t.miettii && t.laite !== LAITE && Date.now() - Date.parse(t.aika) < (t.kirjoittaa ? 300e3 : 75e3); };
 let hiljaaAlkaen = 0, viimeId = '';
 function vuorot() {   // vain se laite, jolla takka sytytettiin tai jolta viimeksi puhuttiin, kysyy vieraalta
-  if (!isanta() || S.kaynnissa || !T.huone.alku) return; const nyt = Date.now(), kr = kaikki().filter(r => !r.hiljaa), viim = kr[kr.length - 1];
+  if (!isanta() || S.kaynnissa || !T.huone.alku) return; if (T.vieraat.some(g => muualla(g))) return;   // hän vastaa juuri nyt toisen ikkunan kautta
+  const nyt = Date.now(), kr = kaikki().filter(r => !r.hiljaa), viim = kr[kr.length - 1];
   if ((viim ? viim.id : 'ovi') !== viimeId) { viimeId = viim ? viim.id : 'ovi'; hiljaaAlkaen = nyt; T.vieraat.forEach(g => { S.hiljaisuudet[g.tunnus] = false; }); }
   if (S.kirjoittaa && nyt - S.viimeNappays < 9000) { hiljaaAlkaen = Math.max(hiljaaAlkaen, nyt - 4000); return; }   // Jänis kirjoittaa: odotetaan
   for (const g of T.vieraat) {
@@ -488,7 +501,7 @@ $('syote').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftK
 $('syote').value = muisti.get('takka.luonnos', '') || '';
 addEventListener('resize', sovita); if (window.visualViewport) visualViewport.addEventListener('resize', sovita); $('syote').addEventListener('focus', () => setTimeout(sovita, 60)); $('syote').addEventListener('blur', () => setTimeout(sovita, 60));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(sovita);
-window.takka = { T, S, tuli, pyynto, piirros, kysy, kokeile };   // tarkistuksia varten
+window.takka = { T, S, tuli, pyynto, piirros, kysy, kokeile, isannaksi: otaIsannyys };   // tarkistuksia varten
 alku();
 })();
 </script>
