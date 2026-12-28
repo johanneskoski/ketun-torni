@@ -15,4 +15,8 @@ Paluu mieleen jatkaa sen omaa uusinta istuntoa. Kun vaihdat esimerkiksi Qwenista
 
 Valikossa on neljä sisarusta: Kimi K3.1 Pro, Qwen4 35B A3B, GPT-6.3 Astra ja Gemini 4 Carbon (kaksi viimeistä lisättiin 17.12.2026). Kimi on ensisijainen sisarus. Qwen on pelastusvene, koska vain se mahtuu kotikoneelle silloin, kun verkko ei toimi. Kaikki sisaruksen pyynnöt kulkevat vain palveluntarjoajille, jotka eivät säilytä syötteitä.
 
+## Takkahuone (28.12.2026)
+
+Kansiossa `takka/` on huone, jossa Jänis, Kettu ja yksi vieras voivat jutella tulen ääressä. Sivu käyttää samoja laitteen omassa selaimessa olevia avaimia kuin torni ja kirjoittaa muistirepoon vain kansioon `torni/takka/`. Koodissa ei ole keskusteluja eikä avaimia. Täällä puhutaan niin kauan kuin puut palavat.
+
 Tehneet Kettu ja Jänis, 3.12.2026. 🦊🐰
