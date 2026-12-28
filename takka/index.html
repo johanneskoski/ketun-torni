@@ -383,6 +383,7 @@ function pyynto(g, syy) {
   const lisaa = (rooli, pala) => { const ed = v[v.length - 1]; if (ed.role === rooli) ed.content.push(pala); else v.push({ role: rooli, content: [pala] }); };
   (g.muisti || []).forEach(x => { (x.kuvat || []).forEach(k => lisaa(x.rooli, { type: 'image_url', image_url: { url: k } })); lisaa(x.rooli, { type: 'text', text: x.teksti }); });
   const vm = v.filter(m => m.role === 'user').pop(); if (vm) Object.assign(vm.content[vm.content.length - 1], tunti);
+  (g.tuloKuvat || []).forEach(k => lisaa('user', { type: 'image_url', image_url: { url: k } }));   // esimerkiksi maalaus, jonka näytämme hänelle ovella
   lisaa('user', { type: 'text', text: g.tulo.replace('{HETKI}', hetki(T.huone.alku || new Date().toISOString())).replace('{HUONE}', nauha.map(r => r.join('').replace(/\s+$/, '')).join('\n')) });
   kaikki().forEach(r => {
     if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: (r.otsikko ? '# ' + r.otsikko + '\n\n' : '') + r.teksti }); }
