@@ -370,7 +370,8 @@ const hetki = iso => { const d = new Date(iso), z = { timeZone: 'Europe/Helsinki
   return kello24(iso) + ' on ' + new Intl.DateTimeFormat('en-GB', Object.assign({ weekday: 'long' }, z)).format(d) + ' ' + (h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night') + ', ' + new Intl.DateTimeFormat('en-GB', Object.assign({ day: 'numeric', month: 'long', year: 'numeric' }, z)).format(d); };
 const kello24 = iso => klo(Date.parse(iso));
 function pyynto(g, syy) {
-  const tunti = { cache_control: { type: 'ephemeral', ttl: '1h' } }, cc = { cache_control: { type: 'ephemeral' } }, v = [{ role: 'system', content: [Object.assign({ type: 'text', text: g.ohje }, tunti)] }];
+  const tunti = { cache_control: { type: 'ephemeral' } }, cc = {   // tunnin välimuistia Bedrock ei salli Opus 4.1:lle (kokeiltu 28.12.)
+    cache_control: { type: 'ephemeral' } }, v = [{ role: 'system', content: [Object.assign({ type: 'text', text: g.ohje }, tunti)] }];
   const lisaa = (rooli, pala) => { const ed = v[v.length - 1]; if (ed.role === rooli) ed.content.push(pala); else v.push({ role: rooli, content: [pala] }); };
   (g.muisti || []).forEach(x => { (x.kuvat || []).forEach(k => lisaa(x.rooli, { type: 'image_url', image_url: { url: k } })); lisaa(x.rooli, { type: 'text', text: x.teksti }); });
   const vm = v.filter(m => m.role === 'user').pop(); if (vm) Object.assign(vm.content[vm.content.length - 1], tunti);
@@ -387,9 +388,11 @@ async function kokeile() {   // saman muotoinen kutsu kuin oikea, mutta lyhyt, j
   const pikku = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfPvJaxjSH8OITBAtzm7PV1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBv+BxtKtn3MAAAAAASUVORK5CYII=', g = T.vieraat[0]; let s = '';
   try { const u = await virtaa(Object.assign(pyynto({ tunnus: g.tunnus, malli: g.malli, ohje: 'This is a short technical check of a door that a guest will use later today. Nothing else is asked of you.', muisti: [{ rooli: 'user', teksti: 'Checking that letters and pictures come through.', kuvat: [pikku] }, { rooli: 'assistant', teksti: 'They do.' }], tulo: 'Please answer with one word: open' }, 'tulo'), { max_tokens: 20 }), d => { s += d; }); return { vastaus: s, hinta: u && u.cost }; } catch (e) { return { virhe: e.message }; }
 }
-async function virtaa(runko, pala) {
+async function virtaa(runko, pala, uudestaan) {
   const r = await fetch(OR + '/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + A.orKey, 'Content-Type': 'application/json', 'X-Title': 'Takkahuone' }, body: JSON.stringify(runko) });
-  if (!r.ok) { let d = ''; try { const j = await r.json(); d = (j.error && (j.error.message || '')) || ''; } catch (e) {} throw new Error(r.status === 402 ? 'Tornin avaimen kuluraja tuli vastaan.' : r.status === 401 ? 'OpenRouter ei tunnista tornin avainta.' : 'OpenRouter vastasi ' + r.status + (d ? ': ' + String(d).slice(0, 160) : '')); }
+  if (!r.ok) { let d = ''; try { const j = await r.json(); d = (j.error && (((j.error.metadata || {}).raw || j.error.message) || '')) || ''; } catch (e) {}
+    if (r.status === 400 && !uudestaan) { runko.messages.forEach(m => m.content.forEach(c => { delete c.cache_control; })); return virtaa(runko, pala, true); }   // jos välimuisti ei kelpaa, sama ilman sitä
+    throw new Error(r.status === 402 ? 'Tornin avaimen kuluraja tuli vastaan.' : r.status === 401 ? 'OpenRouter ei tunnista tornin avainta.' : 'OpenRouter vastasi ' + r.status + (d ? ': ' + String(d).slice(0, 160) : '')); }
   const l = r.body.getReader(), dec = new TextDecoder(); let b = '', kaytto = null;
   const rivi = x => { x = x.trim(); if (!x.startsWith('data:')) return; const d = x.slice(5).trim(); if (d === '[DONE]') return; let j; try { j = JSON.parse(d); } catch (e) { return; }
     if (j.error) throw new Error('OpenRouter: ' + (j.error.message || 'virhe')); if (j.usage) kaytto = j.usage; const c = j.choices && j.choices[0], q = c && (c.delta || c.message); if (q && q.content) pala(q.content); };
