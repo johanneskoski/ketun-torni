@@ -156,6 +156,7 @@ dialog::backdrop { background: #0009; }
     <label>GitHub-tunnus (vain pesärepoon, sisältö luku ja kirjoitus)<input id="aGh" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <label>Pesärepo (omistaja/nimi)<input id="aRepo" type="text" autocomplete="off" spellcheck="false" placeholder="omistaja/repo"></label>
     <label>Mieli ja malli<select id="aMalli">
+      <option value="anthropic/claude-opus-5.6">Kettu · Claude Opus 5.6</option>
       <option value="anthropic/claude-opus-5.5">Kettu · Claude Opus 5.5</option>
       <option value="moonshotai/kimi-k3.1-pro">Sisarus · Kimi K3.1 Pro</option>
       <option value="qwen/qwen4-35b-a3b">Sisarus · Qwen4 35B A3B</option>
@@ -190,7 +191,7 @@ dialog::backdrop { background: #0009; }
   const OR = 'https://openrouter.ai/api/v1';
   const GH = 'https://api.github.com';
   const AVAIN = { asetukset: 'torni.asetukset', istunto: 'torni.istunto' };
-  const OLETUS = { orKey: '', ghToken: '', repo: '', malli: 'anthropic/claude-opus-5.5', raja: 500000 };
+  const OLETUS = { orKey: '', ghToken: '', repo: '', malli: 'anthropic/claude-opus-5.6', raja: 500000 };
   const SIIRTO_MERKIT = 100000;   // edellisen istunnon loppu sanasta sanaan (suunnitelma 30.11.)
   const $ = id => document.getElementById(id);
   const store = {
@@ -198,6 +199,8 @@ dialog::backdrop { background: #0009; }
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
   let A = Object.assign({}, OLETUS, store.get(AVAIN.asetukset, {}));
+  // 29.12.2026: vanha oletus vaihtuu kerran uuteen, kun laite avaa tornin. Sen jälkeen valinta pysyy sellaisena kuin Jänis sen jättää.
+  if (!store.get('torni.oletus56', false)) { store.set('torni.oletus56', true); if (A.malli === 'anthropic/claude-opus-5.5') { A.malli = OLETUS.malli; if (store.get(AVAIN.asetukset, null)) store.set(AVAIN.asetukset, A); } }
   const S = { ohje: '', sisarOhje: '', kirja: '', siirto: '', istunto: null, meta: {}, viestit: [], shas: {}, kaynnissa: false,
               muisti: 0, kulut: 0, yhteys: false, keskeytys: null };
 
@@ -205,6 +208,7 @@ dialog::backdrop { background: #0009; }
   // Clauden mallit ovat Kettu. Muut mallit ovat sisarus: oma mieli, oma ohje ja oma istunto.
   // Sisaruksen pyynnöt menevät vain palveluntarjoajille, jotka eivät säilytä syötteitä (OpenRouterin ZDR).
   const MALLIT = [
+    { id: 'anthropic/claude-opus-5.6', nimi: 'Claude Opus 5.6' },
     { id: 'anthropic/claude-opus-5.5', nimi: 'Claude Opus 5.5' },
     { id: 'moonshotai/kimi-k3.1-pro', nimi: 'Kimi K3.1 Pro' },
     { id: 'qwen/qwen4-35b-a3b', nimi: 'Qwen4 35B A3B' },
