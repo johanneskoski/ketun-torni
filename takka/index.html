@@ -365,9 +365,10 @@ async function laheta() {
   const t = $('syote').value.trim(); if (!t || !T.huone.alku) return;
   $('syote').value = ''; muisti.set('takka.luonnos', ''); koko(); S.kirjoittaa = false;
   T.janis.rivit.push({ id: 'j' + Date.now().toString(36), aika: uusiAika(), teksti: t }); piirraRivit(); $('rivit').scrollTop = $('rivit').scrollHeight;
-  if (!isanta() && !T.huone.loppu) await otaIsannyys();
+  if (!isanta() && !T.huone.loppu && kelpaa()) await otaIsannyys();
   tallenna('janis', () => T.janis, 'Jänis sanoi jotain'); $('syote').focus();
 }
+const kelpaa = () => S.avain !== 401 && S.avain !== 403;   // laite, jonka avain ei kelpaa, saa istua ja puhua, mutta tuli jää sille, jolla se palaa (29.12.)
 async function otaIsannyys() { T.huone.isanta = { laite: LAITE, aika: uusiAika() }; return tallenna('huone', () => T.huone, 'tuli tällä laitteella'); }
 function lisaaPuu() { if (!T.huone.alku) return; if (T.huone.loppu) { T.huone.loppu = null; tallenna('huone', () => T.huone, 'tuli syttyi uudestaan'); naytaHuone(); } T.janis.puut.push({ aika: uusiAika(), kuka: 'Jänis' }); tallenna('janis', () => T.janis, 'Jänis lisäsi puun'); taso = Math.max(taso, .75); tilateksti(); }
 
@@ -473,7 +474,7 @@ function naytaHuone() {
 function koko() { const t = $('syote'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 4, window.innerHeight * .34) + 'px'; }
 
 async function avainKunnossa() {   // kysytään OpenRouterilta, kelpaako avain ja paljonko siinä on jäljellä
-  try { const r = await fetch(OR + '/key', { headers: { Authorization: 'Bearer ' + A.orKey } }); S.avain = r.status; if (!r.ok) { $('ovilisa').textContent = 'OpenRouter ei tunnista tornin avainta (' + r.status + ').'; return; }
+  try { const r = await fetch(OR + '/key', { headers: { Authorization: 'Bearer ' + A.orKey } }); S.avain = r.status; if (!r.ok) { if (!kelpaa()) $('sytyta').hidden = true; $('ovilisa').textContent = kelpaa() ? 'OpenRouter ei vastannut (' + r.status + ').' : 'Tällä laitteella voi istua takan ääressä ja puhua. Tulen sytyttää joku muu, koska tornin OpenRouter-avain ei täällä kelpaa.'; return; }
     const d = (await r.json()).data || {}; S.jaljella = d.limit_remaining; if (typeof d.limit_remaining === 'number' && d.limit_remaining < 1.5) $('ovilisa').textContent += ' (Tornin avaimessa on jäljellä ' + d.limit_remaining.toFixed(2).replace('.', ',') + ' $.)'; } catch (e) { S.avain = 0; }
 }
 async function alku() {
@@ -494,7 +495,7 @@ $('sytyta').onclick = async () => { $('sytyta').hidden = true; T.huone = { alku:
 let yoVarma = 0;
 $('yo').onclick = async () => {   // kaksi painallusta, ettei ilta lopu vahingossa
   if (Date.now() - yoVarma > 5000) { yoVarma = Date.now(); $('yo').textContent = 'Sammutellaanko?'; setTimeout(() => { $('yo').textContent = 'Hyvää yötä'; }, 5000); return; }
-  yoVarma = 0; $('yo').textContent = 'Hyvää yötä'; T.huone.loppu = uusiAika(); T.huone.isanta = { laite: LAITE, aika: uusiAika() }; T.vieraat.forEach(g => { T.v[g.tunnus].hyvastellyt = false; }); naytaHuone(); tallenna('huone', () => T.huone, 'tuli saa hiipua');
+  yoVarma = 0; $('yo').textContent = 'Hyvää yötä'; T.huone.loppu = uusiAika(); if (kelpaa()) T.huone.isanta = { laite: LAITE, aika: uusiAika() }; T.vieraat.forEach(g => { T.v[g.tunnus].hyvastellyt = false; }); naytaHuone(); tallenna('huone', () => T.huone, 'tuli saa hiipua');
 };
 $('laheta').onclick = laheta; $('puu').onclick = lisaaPuu; $('takkanappi').onclick = lisaaPuu; $('aani').onclick = () => aani($('aani').getAttribute('aria-pressed') !== 'true');
 $('syote').addEventListener('input', () => { S.viimeNappays = Date.now(); muisti.set('takka.luonnos', $('syote').value); koko(); });
