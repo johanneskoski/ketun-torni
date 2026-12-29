@@ -94,6 +94,16 @@ button { cursor: pointer; border-radius: 0; }
 #ovi .iso { display: inline-block; margin: 10px 0; padding: 10px 22px; min-height: 52px; color: var(--yo); background: var(--lammin); border: 2px solid var(--lammin); }
 #ovi p { margin: 6px 0; } #ovi a { color: var(--lammin); }
 
+/* uudenvuoden tinat */
+.rivi .tinakuva { display: block; width: fit-content; max-width: 100%; margin: 6px 0 9px; padding: 0; border: 2px solid var(--viiva); background: #0b0a10; line-height: 0; }
+.rivi .tinakuva:hover { border-color: var(--lammin); } .rivi .tinakuva img { width: 400px; max-width: 100%; aspect-ratio: 4/3; image-rendering: pixelated; display: block; }
+#tinapoyta { position: fixed; inset: 0; z-index: 5; background: rgba(4,6,14,.94); display: grid; grid-template-rows: minmax(0,1fr) auto; justify-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#tinakangas { align-self: center; width: min(100%, calc((var(--vh) - 170px) * 4 / 3), 1000px); aspect-ratio: 4/3; image-rendering: pixelated; touch-action: none; }
+#tinakangas.kaannettava { cursor: grab; } #tinakangas.kaannettava:active { cursor: grabbing; }
+#tinaala { width: min(100%, 760px); display: grid; gap: 8px; } #tinaohje { color: var(--himmea); min-height: 1.25em; text-align: center; }
+#tinarivi { display: flex; gap: 8px; flex-wrap: wrap; } #tinasana { flex: 1 1 220px; background: rgba(4,12,28,.72); border: 2px solid var(--viiva); padding: 9px 12px; min-height: 48px; font-size: 18px; border-radius: 0; } #tinasana:focus { outline: none; border-color: var(--janis); }
+#tinapaina { min-height: 48px; padding: 4px 18px; color: var(--yo); background: var(--janis); border: 2px solid var(--janis); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } #tinapaina:disabled { opacity: .45; cursor: default; }
+
 @media (min-width: 1000px) {
   #koko { grid-template: auto minmax(0,1fr) auto / minmax(0,1.22fr) minmax(0,1fr); }
   #yla { grid-column: 1 / 3; }
@@ -111,7 +121,7 @@ button { cursor: pointer; border-radius: 0; }
 <div id="hehku"></div>
 <div id="koko">
   <header id="yla" class="t"><span><i class="leea">Sininen talo » </i><b>Takkahuone</b></span><span id="kello"></span>
-    <span class="napit"><button type="button" class="nappi t" id="puu" hidden>Lisää puu</button><button type="button" class="nappi t" id="aani" aria-pressed="false">Ääni</button><button type="button" class="nappi t" id="yo" hidden>Hyvää yötä</button></span></header>
+    <span class="napit"><button type="button" class="nappi t" id="puu" hidden>Lisää puu</button><button type="button" class="nappi t" id="tina" hidden>Vala tina</button><button type="button" class="nappi t" id="aani" aria-pressed="false">Ääni</button><button type="button" class="nappi t" id="yo" hidden>Hyvää yötä</button></span></header>
   <div id="nayttamo"><pre id="kuva" role="img" aria-label="Takkahuone: takka, merimaalaus, ikkuna yöhön, jänis ja kettu matolla ja tuoli vieraalle"></pre><button type="button" id="takkanappi" aria-label="Lisää puu takkaan" hidden></button></div>
   <section id="ovi"><p id="oviteksti" class="t">Avataan ovea…</p><button type="button" class="iso t" id="sytyta" hidden>Sytytä takka</button><p id="ovilisa"></p></section>
   <main id="rivit" aria-live="polite" hidden></main>
@@ -121,9 +131,257 @@ button { cursor: pointer; border-radius: 0; }
     <div id="kirjoitus"><textarea id="syote" rows="1" aria-label="Kirjoita takan ääressä" placeholder="Kirjoita…" enterkeyhint="send"></textarea><button type="button" id="laheta" class="t">Lähetä</button></div>
   </div>
 </div>
+<section id="tinapoyta" role="dialog" aria-label="Uudenvuoden tina" hidden><canvas id="tinakangas"></canvas>
+  <div id="tinaala"><div id="tinaohje" class="t" aria-live="polite"></div><div id="tinarivi"><input id="tinasana" maxlength="160" autocomplete="off" aria-label="Kuiskaa tinalle"><button type="button" id="tinapaina" class="t">Kaada</button><button type="button" id="tinakiinni" class="nappi t">Takan ääreen</button></div></div></section>
 <script>
 (() => {
 'use strict';
+/* Uudenvuoden tina: sana, joka kuiskataan kaataessa, päättää muodon.
+   Vain + - * / ja sqrt, jotta sama sana antaa saman tinan jokaisella laitteella. */
+const Tina = (() => {
+  const N = 88, N2 = N * N;
+  function siemen(s) {            // FNV-1a ja loppusekoitus
+    let h = 2166136261 >>> 0;
+    for (const c of String(s).normalize('NFC').trim().toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0;
+  }
+  function arpa(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const pit = v => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  const yks = v => { const p = pit(v) || 1; return [v[0] / p, v[1] / p, v[2] / p]; };
+  function suunta(r) { for (;;) { const v = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1], p = pit(v); if (p < 1 && p > .1) return yks(v); } }
+  function valaise() {}
+
+  function tee(sana, nopeus) {    // nopeus 0..1: hitaasti kaadettu on pyöreämpi, nopeasti kaadettu roiskuu
+    const luku = typeof sana === 'number' ? sana >>> 0 : siemen(sana), r = arpa(luku), F = new Float32Array(N * N2), nop = nopeus == null ? .55 : nopeus;
+    const pisara = (x, y, z, s, lit) => {          // tippa kenttään; lit litistää y-suunnassa
+      const ly = lit || 1, k = (N - 1) / 2, cx = (x + 1) * k, cy = (y + 1) * k, cz = (z + 1) * k, R = s * k * 1.7;
+      const x0 = Math.max(1, Math.ceil(cx - R)), x1 = Math.min(N - 2, Math.floor(cx + R)), y0 = Math.max(1, Math.ceil(cy - R)), y1 = Math.min(N - 2, Math.floor(cy + R)), z0 = Math.max(1, Math.ceil(cz - R)), z1 = Math.min(N - 2, Math.floor(cz + R));
+      const i2 = 1 / (R * R);
+      for (let c = z0; c <= z1; c++) for (let b = y0; b <= y1; b++) { const dz = c - cz, dy = (b - cy) * ly, m = dz * dz + dy * dy; if (m >= R * R) continue; let i = c * N2 + b * N + x0;
+        for (let a = x0; a <= x1; a++, i++) { const dx = a - cx, q = 1 - (dx * dx + m) * i2; if (q > 0) { const v = q * q; if (v > .0) F[i] = F[i] + v - F[i] * v * .55; } } }
+    };
+    // pehmeä satunnaisvirta: muutama pyörre, jotka taivuttavat haaroja
+    const pyorteet = Array.from({ length: 7 }, () => ({ p: [r() * 1.6 - .8, r() * 1.6 - .8, r() * 1.6 - .8], a: suunta(r), v: (r() < .5 ? -1 : 1) * (.6 + r() * 1.2), s: .25 + r() * .35 }));
+    const virta = p => { const u = [0, 0, 0]; for (const q of pyorteet) { const d = [p[0] - q.p[0], p[1] - q.p[1], p[2] - q.p[2]], m = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / (q.s * q.s), w = q.v / (1 + m * m); u[0] += w * (q.a[1] * d[2] - q.a[2] * d[1]); u[1] += w * (q.a[2] * d[0] - q.a[0] * d[2]); u[2] += w * (q.a[0] * d[1] - q.a[1] * d[0]); } return u; };
+    let haaroja = 0;
+    function haara(p, d, s, matka, taso) {
+      haaroja++; p = p.slice(); d = d.slice(); let kulki = 0; const askel = .035, alku = s;
+      while (kulki < matka) {
+        const u = virta(p); const lev = 1 - .62 * kulki / matka;
+        d = yks([d[0] + u[0] * .13 + (r() - .5) * .16, d[1] + u[1] * .13 + (r() - .5) * .16, d[2] + u[2] * .13 + (r() - .5) * .16]);
+        p[0] += d[0] * askel; p[1] += d[1] * askel; p[2] += d[2] * askel; kulki += askel;
+        if (Math.abs(p[0]) > .9 || Math.abs(p[1]) > .9 || Math.abs(p[2]) > .9) break;
+        pisara(p[0], p[1], p[2], alku * lev * (.86 + r() * .3));
+        if (taso < 3 && r() < .045 + .05 * nop && matka - kulki > .16) { const o = suunta(r); haara(p, yks([d[0] + o[0] * .95, d[1] + o[1] * .95, d[2] + o[2] * .95]), alku * lev * .78, (matka - kulki) * (.5 + r() * .5), taso + 1); }
+      }
+      if (alku > .022) pisara(p[0], p[1], p[2], alku * (.5 + r() * .5));    // pintajännitys tekee päähän pisaran
+    }
+    function viuhka(p, d, akseli, s, matka, n) {   // ohut levy, joka repeilee sormiksi: siipi, pyrstö, harja
+      for (let i = 0; i < n; i++) { const k = (i / (n - 1) - .5) * (1.1 + r() * .25); const e = yks([d[0] + akseli[0] * k, d[1] + akseli[1] * k, d[2] + akseli[2] * k]); let q = p.slice(); const m = matka * (.62 + r() * .5);
+        for (let kul = 0; kul < m; kul += .035) { q = [q[0] + e[0] * .035, q[1] + e[1] * .035, q[2] + e[2] * .035]; if (Math.abs(q[0]) > .9 || Math.abs(q[1]) > .9 || Math.abs(q[2]) > .9) break; pisara(q[0], q[1], q[2], s * (1 - .35 * kul / m)); }
+        if (r() < .7) pisara(q[0], q[1], q[2], s * 1.35); }
+    }
+    // Sula suihku jähmettyy ensin rangaksi, johon tarttuu möykkyjä, haaroja, repeileviä levyjä ja joskus korva.
+    const vali = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    const sivulle = (d) => { let a = suunta(r); const pr = a[0] * d[0] + a[1] * d[1] + a[2] * d[2]; return yks([a[0] - pr * d[0], a[1] - pr * d[1], a[2] - pr * d[2]]); };
+    const ranka = []; {
+      let p = [0, 0, 0], d = suunta(r), s = .07 + r() * .05, pit2 = .62 + r() * .55 + .2 * nop, k = 0; p = [-d[0] * pit2 * .45, -d[1] * pit2 * .45, -d[2] * pit2 * .45];
+      while (k < pit2) { const u = virta(p); d = yks([d[0] + u[0] * .1 + (r() - .5) * .3, d[1] + u[1] * .1 + (r() - .5) * .3, d[2] + u[2] * .1 + (r() - .5) * .3]); p = [p[0] + d[0] * .045, p[1] + d[1] * .045, p[2] + d[2] * .045]; k += .045;
+        s += (r() - .5) * .05; s = s < .038 ? .038 : s > .135 - .03 * nop ? .135 - .03 * nop : s; ranka.push([p, d, s]);
+        for (let i = 0; i < 3; i++) { const o = suunta(r); pisara(p[0] + o[0] * s * .55, p[1] + o[1] * s * .55, p[2] + o[2] * s * .55, s * (.62 + r() * .3)); } } }
+    const kohta = () => ranka[r() * ranka.length | 0];
+    const karki = (p, d, s) => { const x = r(); if (x < .28) pisara(p[0], p[1], p[2], s * 1.5); else if (x < .62) viuhka(p, d, sivulle(d), s * .72, .12 + r() * .16, 3 + (r() * 3 | 0)); };
+    function jasen(p, d, s, matka, taso) {
+      let k = 0; p = p.slice(); const mutka = sivulle(d), kaarre = (r() - .35) * .34;
+      while (k < matka) { const u = virta(p), w = 1 - .58 * k / matka; d = yks([d[0] + u[0] * .1 + mutka[0] * kaarre + (r() - .5) * .22, d[1] + u[1] * .1 + mutka[1] * kaarre + (r() - .5) * .22, d[2] + u[2] * .1 + mutka[2] * kaarre + (r() - .5) * .22]);
+        p = [p[0] + d[0] * .033, p[1] + d[1] * .033, p[2] + d[2] * .033]; k += .033; if (Math.abs(p[0]) > .88 || Math.abs(p[1]) > .88 || Math.abs(p[2]) > .88) return; pisara(p[0], p[1], p[2], s * w * (.8 + r() * .45));
+        if (taso < 2 && r() < .055 && matka - k > .14) { const o = sivulle(d); jasen(p, yks([d[0] + o[0] * 1.1, d[1] + o[1] * 1.1, d[2] + o[2] * 1.1]), s * w * .82, (matka - k) * (.55 + r() * .5), taso + 1); } }
+      karki(p, d, s * .5); haaroja++; }
+    const J = 2 + (r() * 3 | 0) + (nop * 2.6 | 0);
+    for (let i = 0; i < J; i++) { const [p, d, s] = kohta(), o = sivulle(d); jasen([p[0] + o[0] * s * .5, p[1] + o[1] * s * .5, p[2] + o[2] * s * .5], o, .034 + r() * .026, (.22 + r() * .42) * (.75 + .5 * nop), 1); }
+    for (const e of [0, ranka.length - 1]) if (r() < .55) { const [p, d0] = ranka[e], d = e ? d0 : [-d0[0], -d0[1], -d0[2]]; viuhka(p, d, sivulle(d), .034 + r() * .012, .26 + r() * .3, 4 + (r() * 4 | 0)); }
+    if (r() < .45) { const i = r() * ranka.length * .5 | 0, e = Math.min(ranka.length - 1, i + 4 + (r() * 6 | 0)), A = ranka[i][0], B = ranka[e][0], o = sivulle(yks([B[0] - A[0] + 1e-3, B[1] - A[1], B[2] - A[2]])), kork = .16 + r() * .22, s = .032 + r() * .016;   // korva
+      for (let q = 0; q <= 1.0001; q += .05) { const v = 4 * q * (1 - q), z = vali(A, B, q); pisara(z[0] + o[0] * v * kork, z[1] + o[1] * v * kork, z[2] + o[2] * v * kork, s * (.9 + r() * .25)); } }
+    for (let i = 0; i < 26; i++) { const [p, , s] = kohta(), o = suunta(r); pisara(p[0] + o[0] * s, p[1] + o[1] * s, p[2] + o[2] * s, .018 + r() * .026); }   // nystyjä
+    // höyry jättää kuoppia ja nystyjä
+    for (let i = 0, n = 150; i < n; i++) { const d = suunta(r), k = r() * .62, s = .02 + r() * .035, kk = (N - 1) / 2, cx = (d[0] * k + 1) * kk, cy = (d[1] * k + 1) * kk, cz = (d[2] * k + 1) * kk, R2 = s * kk * 1.5, laji = r() < .6;
+      const f = F[(cz | 0) * N2 + (cy | 0) * N + (cx | 0)]; if (f < .12 || f > .75) continue;
+      for (let c2 = Math.max(1, cz - R2 | 0); c2 <= Math.min(N - 2, cz + R2); c2++) for (let b2 = Math.max(1, cy - R2 | 0); b2 <= Math.min(N - 2, cy + R2); b2++) for (let a2 = Math.max(1, cx - R2 | 0); a2 <= Math.min(N - 2, cx + R2); a2++) { const m = ((a2 - cx) * (a2 - cx) + (b2 - cy) * (b2 - cy) + (c2 - cz) * (c2 - cz)) / (R2 * R2); if (m >= 1) continue; const e = c2 * N2 + b2 * N + a2, w = (1 - m) * (1 - m); F[e] = laji ? F[e] * (1 - .8 * w) : F[e] + w * .35 * (F[e] > .05 ? 1 : 0); } }
+    const G = 20, hila = new Float32Array(G * G * G); for (let i = 0; i < hila.length; i++) hila[i] = r() - .5;
+    for (let c2 = 1; c2 < N - 1; c2++) for (let b2 = 1; b2 < N - 1; b2++) for (let a2 = 1, e = c2 * N2 + b2 * N + 1; a2 < N - 1; a2++, e++) { const f = F[e]; if (f < .09 || f > .93) continue;
+      const q = G - 1.001, x = a2 * .2137 * 1.0, y = b2 * .2137, z = c2 * .2137, i = x | 0, j = y | 0, k = z | 0; if (i > q - 1 || j > q - 1 || k > q - 1) continue; const u = x - i, v = y - j, w = z - k, h = k * G * G + j * G + i;
+      const n = ((hila[h] * (1 - u) + hila[h + 1] * u) * (1 - v) + (hila[h + G] * (1 - u) + hila[h + G + 1] * u) * v) * (1 - w) + ((hila[h + G * G] * (1 - u) + hila[h + G * G + 1] * u) * (1 - v) + (hila[h + G * G + G] * (1 - u) + hila[h + G * G + G + 1] * u) * v) * w; F[e] = f + n * .52 * (1 - f) + (f > .2 ? (((Math.imul(e, 2654435761) >>> 16) & 255) / 255 - .5) * .07 : 0); }
+    // jätä vain suurin yhtenäinen möhkäle (irtopisarat jäävät ämpäriin)
+    const RAJA = .26, merk = new Int32Array(F.length); let paras = 0, parasN = 0, nro = 0; const pino = new Int32Array(F.length);
+    for (let i = 0; i < F.length; i++) if (F[i] > RAJA && !merk[i]) { nro++; let n = 0, k = 0; pino[k++] = i; merk[i] = nro; while (k) { const j = pino[--k]; n++; for (const e of [1, -1, N, -N, N2, -N2]) { const l = j + e; if (l >= 0 && l < F.length && F[l] > RAJA && !merk[l]) { merk[l] = nro; pino[k++] = l; } } } if (n > parasN) { parasN = n; paras = nro; } }
+    let sx = 0, sy = 0, sz = 0, w = 0, sade = 0;
+    for (let i = 0; i < F.length; i++) if (F[i] > RAJA) { if (merk[i] !== paras) { F[i] = 0; continue; } const x = i % N, y = (i / N | 0) % N, z = i / N2 | 0; sx += x; sy += y; sz += z; w++; }
+    sx /= w; sy /= w; sz /= w;
+    for (let i = 0; i < F.length; i++) if (F[i] > RAJA) { const x = i % N - sx, y = (i / N | 0) % N - sy, z = (i / N2 | 0) - sz; const q = x * x + y * y + z * z; if (q > sade) sade = q; }
+    return { luku, nopeus: nop, F, kesk: [sx, sy, sz], sade: Math.sqrt(sade), haaroja, RAJA, N };
+  }
+
+  // --- kuva ---
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5);
+  function piirra(kuva, W, H, t, R, aika, valinnat) {
+    // kuva: Uint8ClampedArray (RGBA). R: 3x3 kierto rivittäin (maailma = R * oma).
+    const o = valinnat || {}, F = t.F, k = t.kesk, raja = t.RAJA, sk = .5 / t.sade;            // möhkäleen säde maailmassa .5
+    const isk = 1 / sk, X = 3.8, mx = X / W, Y = H * mx;
+    const vil = o.vil == null ? 1 : o.vil, ly = -.34 + (o.hy || 0) * .02, L = [-1.62 + (o.hx || 0) * .012, ly, 1.0], T = [-.78, -.1, 0], SEINA = -1.05, VK = [.82, .12], VM = 1.9;
+    const rot = (x, y, z) => [R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z];   // maailma -> oma
+    const nayte = (x, y, z) => { const a = x | 0, b = y | 0, c = z | 0; if (x < 0 || y < 0 || z < 0 || a > N - 2 || b > N - 2 || c > N - 2) return 0; const u = x - a, v = y - b, w = z - c, i = c * N2 + b * N + a;
+      const p = F[i] * (1 - u) + F[i + 1] * u, q = F[i + N] * (1 - u) + F[i + N + 1] * u, r = F[i + N2] * (1 - u) + F[i + N2 + 1] * u, s = F[i + N2 + N] * (1 - u) + F[i + N2 + N + 1] * u; return (p * (1 - v) + q * v) * (1 - w) + (r * (1 - v) + s * v) * w; };
+    const lahin = (x, y, z) => { const a = x + .5 | 0, b = y + .5 | 0, c = z + .5 | 0; return a < 0 || b < 0 || c < 0 || a >= N || b >= N || c >= N ? 0 : F[c * N2 + b * N + a]; };
+    // kynttilän silmin: katselusuunta liekistä tinaan, oikea ja ylös
+    const VD = yks([T[0] - L[0], T[1] - L[1], T[2] - L[2]]), VO = yks([-VD[2], 0, VD[0]]), VY = [VO[1] * VD[2] - VO[2] * VD[1], VO[2] * VD[0] - VO[0] * VD[2], VO[0] * VD[1] - VO[1] * VD[0]];
+    const kohti = (P, Q, pehmea) => {   // osuuko jana P->Q möhkäleeseen (maailman koordinaatit)
+      const a = rot(P[0] - T[0], P[1] - T[1], P[2] - T[2]), b = rot(Q[0] - T[0], Q[1] - T[1], Q[2] - T[2]); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], A = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], B = a[0] * d[0] + a[1] * d[1] + a[2] * d[2], C = a[0] * a[0] + a[1] * a[1] + a[2] * a[2] - .28, D = B * B - A * C; if (D <= 0) return 0;
+      const s = Math.sqrt(D); let t0 = Math.max(0, (-B - s) / A), t1 = Math.min(1, (-B + s) / A); if (t1 <= t0) return 0; const n = Math.ceil((t1 - t0) * Math.sqrt(A) * isk / 1.05), dt = (t1 - t0) / n;
+      let x = (a[0] + d[0] * t0) * isk + k[0], y = (a[1] + d[1] * t0) * isk + k[1], z = (a[2] + d[2] * t0) * isk + k[2]; const ex = d[0] * dt * isk, ey = d[1] * dt * isk, ez = d[2] * dt * isk;
+      for (let i = 0; i <= n; i++) { const f = lahin(x, y, z); if (f > raja * .72 && nayte(x, y, z) > raja) return 1; x += ex; y += ey; z += ez; } return 0; };
+    const LP = Math.round((T[0] + X / 2) / mx - .5), LV = Math.round((VK[0] + X / 2) / mx - .5); let lanka = true, lankaV = true;
+    let j = 0;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++, j += 4) {
+      const x = (px + .5) * mx - X / 2, y = Y / 2 - (py + .5) * mx; let r, g, b;
+      const dx = x - T[0], dy = y - T[1]; let osui = false;
+      if (dx * dx + dy * dy < .28) {
+        const z0 = Math.sqrt(.28 - dx * dx - dy * dy); const a = rot(dx, dy, z0), e = rot(0, 0, -1); let ax = a[0] * isk + k[0], ay = a[1] * isk + k[1], az = a[2] * isk + k[2]; const n = Math.ceil(2 * z0 * isk / .8); let ed = 0;
+        for (let i = 0; i <= n; i++) { const f = nayte(ax, ay, az); if (f > raja) { const s = (f - raja) / (f - ed + 1e-6) * .8; ax -= e[0] * s; ay -= e[1] * s; az -= e[2] * s; osui = true;
+              const h = 1.1, gx = nayte(ax - h, ay, az) - nayte(ax + h, ay, az), gy = nayte(ax, ay - h, az) - nayte(ax, ay + h, az), gz = nayte(ax, ay, az - h) - nayte(ax, ay, az + h); const gl = 1 / (Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-6);
+              let nx = (R[0] * gx + R[1] * gy + R[2] * gz) * gl, ny = (R[3] * gx + R[4] * gy + R[5] * gz) * gl, nz = (R[6] * gx + R[7] * gy + R[8] * gz) * gl;
+              const wx = x, wy = y, wz = z0 - (i * .8 - s) * sk; const lx = L[0] - wx, lyy = L[1] - wy, lz = L[2] - wz, ld = Math.sqrt(lx * lx + lyy * lyy + lz * lz), ux = lx / ld, uy = lyy / ld, uz = lz / ld;
+              const varjo = kohti([wx + nx * .045, wy + ny * .045, wz + nz * .045], L) ? .12 : 1;
+              // tina on peili, jonka jää on sumentanut: heijastus kynttilästä, seinästä ja ikkunan sinestä
+              const rz = 2 * nz * nz - 1, rx = 2 * nz * nx, ry = 2 * nz * ny; const kiilto = Math.max(0, rx * ux + ry * uy + rz * uz), dif = Math.max(0, nx * ux + ny * uy + nz * uz);
+              const sp = Math.pow(kiilto, 26) * 2.4 + Math.pow(kiilto, 5) * .42; const kyn = varjo * vil * (dif * .55 + sp) / (.35 + ld * .55);
+              const sini = Math.pow(Math.max(0, rx * .82 + ry * .42 + rz * .38), 3) * .62 + Math.max(0, nx * .5 + ny * .4) * .13; const alus = .05 + .06 * (1 + ny);
+              r = kyn * 1.0 + sini * .34 + alus * .75; g = kyn * .74 + sini * .56 + alus * .72; b = kyn * .44 + sini * 1.0 + alus * .85; break; }
+          ed = f; ax += e[0] * .8; ay += e[1] * .8; az += e[2] * .8; }
+      }
+      if (!osui) {
+        // seinä: lämmin valo, joka vaimenee, ja varjo, jonka reuna on pehmeä, koska liekki ei ole piste
+        const P = [x, y, SEINA], lx = L[0] - x, lyy = L[1] - y, lz = L[2] - SEINA, d2 = lx * lx + lyy * lyy + lz * lz; let v = 1;
+        const vx = (x - VK[0]) / VM, vy = (y - VK[1]) / VM;
+        if (vx * vx + vy * vy < .3) { let s = 0; const m = o.naytteita || 4; for (let i = 0; i < m; i++) { const q = [[-.012, -.03], [.012, -.012], [-.01, .014], [.008, .036], [0, .058], [0, -.05], [.016, .02], [-.016, 0]][i];
+            const Q = [L[0] + q[0], L[1] + q[1], L[2]], K2 = [T[0] + VO[0] * vx + VY[0] * vy, T[1] + VO[1] * vx + VY[1] * vy, T[2] + VO[2] * vx + VY[2] * vy]; s += kohti([K2[0] * 2 - Q[0], K2[1] * 2 - Q[1], K2[2] * 2 - Q[2]], Q); } v = 1 - s / m; }
+        if (px === LV && lankaV) { if (v < .5 || y < VK[1]) lankaV = false; else v *= .45; }
+        const I = vil * 2.5 / (.55 + d2 * .62) * (lz / Math.sqrt(d2)); const hirsi = 1 - .13 * Math.pow(Math.abs(((y * 2.35 + 20.2) % 1) * 2 - 1), 14); const val = (I * (.1 + .9 * v)) * hirsi, sin = .05 + .05 * Math.max(0, x);
+        r = val * .72 + sin * .42; g = val * .43 + sin * .5; b = val * .205 + sin * 1.02;
+        // kynttilä itse
+        const fx = x - L[0], fy = y - L[1]; const nou = .25 + .03 * vil, lev = .066 * (fy > 0 ? (1 - fy / nou) * (1 + fy / nou * .5) : 1 + fy / .1), kal = (o.kal || 0) * Math.max(0, fy) * Math.max(0, fy) * 1.6; if (fy > -.1 && fy < nou && Math.abs(fx - kal) < lev) { const u = 1 - Math.abs(fx - kal) / lev; r = 1.6; g = .95 + u * .75 - Math.max(0, fy) * 1.7; b = .25 + u * .95 - Math.abs(fy - .05) * 3.2; if (fy < -.035 && u < .75) { r = .35; g = .5; b = 1.05; } }
+        else { const hd = Math.sqrt(fx * fx + fy * fy * .7), gl = .16 / (.07 + hd * hd * 5) * .4 * vil; r += gl; g += gl * .62; b += gl * .22;
+          if (Math.abs(fx) < .075 && fy <= -.11) { const s = .5 + .5 * Math.sqrt(1 - (fx / .075) * (fx / .075)); const a = Math.max(.25, 1 + (fy + .11) * 1.1); r = .93 * s * a; g = .8 * s * a; b = .58 * s * a; } else if (Math.abs(fx) < .009 && fy > -.12 && fy < -.05) { r = g = b = .08; } }
+      }
+      if (px === LP && lanka) { if (osui || y < T[1]) lanka = false; else { const q = .25 + .75 / (1 + 2 * ((x - L[0]) * (x - L[0]) + (y - L[1]) * (y - L[1]))) * vil; r = .95 * q; g = .16 * q; b = .16 * q; } }
+      kuva[j] = r; kuva[j + 1] = g; kuva[j + 2] = b; kuva[j + 3] = 1;
+    }
+  }
+  // 32 väriä ja ruudukko, niin kuin Amigassa. Lähin väri luetaan valmiista taulukosta.
+  function taulukko(paletti) { const L = new Uint8Array(32768); for (let i = 0; i < 32768; i++) { const c = [(i >> 10) / 31, (i >> 5 & 31) / 31, (i & 31) / 31]; let p = 0, pd = 9; for (let k = 0; k < paletti.length; k++) { const a = c[0] - paletti[k][0], q = c[1] - paletti[k][1], e = c[2] - paletti[k][2], d = a * a * 1.1 + q * q * 1.6 + e * e * .8; if (d < pd) { pd = d; p = k; } } L[i] = p; } return L; }
+  const GAM = new Float32Array(1025); for (let i = 0; i <= 1024; i++) { let v = i / 1024 * 2; v = v / (1 + v * .28); GAM[i] = Math.pow(Math.min(1, v), .78); }
+  function varit(kuva, W, H, ulos, paletti, L) {
+    if (paletti && !L) L = paletti.L || (paletti.L = taulukko(paletti)); const s = v => GAM[v <= 0 ? 0 : v >= 2 ? 1024 : v * 512 | 0];
+    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j += 4) { const q = BAYER[(y & 3) * 4 + (x & 3)] * .07; let r = s(kuva[j]) + q, g = s(kuva[j + 1]) + q, b = s(kuva[j + 2]) + q; r = r < 0 ? 0 : r > 1 ? 1 : r; g = g < 0 ? 0 : g > 1 ? 1 : g; b = b < 0 ? 0 : b > 1 ? 1 : b;
+      if (L) { const p = paletti[L[(r * 31 + .5 | 0) << 10 | (g * 31 + .5 | 0) << 5 | (b * 31 + .5 | 0)]]; ulos[j] = p[0] * 255; ulos[j + 1] = p[1] * 255; ulos[j + 2] = p[2] * 255; } else { ulos[j] = r * 255; ulos[j + 1] = g * 255; ulos[j + 2] = b * 255; } ulos[j + 3] = 255; }
+  }
+  const KIERTO0 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  function kierra(R, ax, ay) {   // näytön suunnissa: vaaka = y-akselin ympäri, pysty = x-akselin ympäri
+    const ca = Math.cos(ax), sa = Math.sin(ax), cb = Math.cos(ay), sb = Math.sin(ay); const kerro = (A, B) => { const C = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C.push(A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]); return C; };
+    return kerro([1, 0, 0, 0, cb, -sb, 0, sb, cb], kerro([ca, 0, sa, 0, 1, 0, -sa, 0, ca], R));
+  }
+  return { tee, piirra, varit, kierra, KIERTO0, siemen, N };
+})();
+
+
+/* Kauha, ämpäri, höyry ja kynttilä. Kaikki piirretään samaan 200 x 150 kuvaan ja samoihin 32 väriin. */
+const TinaNakyma = (() => {
+  const W = 200, H = 150;
+  const K = 64, koh = new Float32Array(K * K); { let a = 91; for (let i = 0; i < koh.length; i++) { a = (Math.imul(a, 1103515245) + 12345) >>> 0; koh[i] = (a >>> 8 & 65535) / 65535; } }
+  const kn = (x, y) => { x -= Math.floor(x / K) * K; y -= Math.floor(y / K) * K; const i = x | 0, j = y | 0; let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const i2 = (i + 1) % K, j2 = (j + 1) % K; return (koh[j * K + i] * (1 - u) + koh[j * K + i2] * u) * (1 - v) + (koh[j2 * K + i] * (1 - u) + koh[j2 * K + i2] * u) * v; };
+  const fbm = (x, y) => kn(x, y) * .55 + kn(x * 2.03 + 7, y * 2.03) * .28 + kn(x * 4.1, y * 4.1 + 3) * .17;
+  const raja = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
+
+  function kauha(k, s, t) {       // s: { sula 0..1, kallistus 0..1, virta 0..1, jaljella 0..1, kuohu 0..1 }
+    const PX = 112, PY = 56, th = s.kallistus * 1.02, ct = Math.cos(th), st = Math.sin(th), SX = 156, SY = 113;
+    const huuli = [PX + 25 * ct - 1 * st, PY + 25 * st + 1 * ct]; const vil = .9 + .1 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + .06 * Math.sin(t * 17);
+    let j = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++, j += 4) {
+      // takka: kivet, hehku ja liekit
+      const gx = (x - 78) / 78, gy = (y - 158) / 78, hehku = Math.exp(-(gx * gx + gy * gy)) * vil; const ry = y / 15, riv = ry | 0, rx = (x + (riv & 1) * 14) / 28, sx = Math.abs(rx - Math.round(rx)) * 28, sy = Math.abs(ry - Math.round(ry)) * 15, sauma = sx < 1 || sy < 1 ? .45 : 1, kivi = .75 + .5 * koh[(riv * 7 + (rx + .5 | 0) * 13) & 4095];
+      let r = (.055 + hehku * .62 * kivi) * sauma, g = (.05 + hehku * .27 * kivi) * sauma, b = (.075 + hehku * .09 * kivi) * sauma;
+      const lx = (x - 74) / 50; if (lx > -1 && lx < 1 && y < 141) { const kaari = 1 - lx * lx, ki = fbm(x * .11 + 3, t * 1.35 - y * .012), kork = Math.pow(kaari, 1.2) * (26 + 78 * ki * ki + 26 * kn(x * .24, t * 3.1)) * (.72 + .5 * fbm(x * .1 + 5, y * .08 + t * 3.6)), ylh = (H - 5 - y) / Math.max(kork, 1); if (ylh < 1) { const q = 1 - ylh; r = 1.5; g = .2 + q * 1.45; b = .03 + q * q * 1.05; if (q < .13) { r = .72 + q; g = .15; b = .06; } } }
+      for (const [hx0, hx1, hy, hr, hs] of [[22, 116, 146, 6.5, 0], [34, 132, 139, 5, 5]]) { const my = (y - hy - (x - 74) * (hs ? -.05 : .02)) / hr; if (x > hx0 && x < hx1 && my > -1 && my < 1) { const p = (x - hx1) / 3.4, paa = x > hx1 - 7 && p * p + 0 < 4.2, ku = kn(x * .11 + hs, y * .7), hiil = raja(.52, .8, kn(x * .23 + hs * 3, y * .5 + t * .35)) * raja(1, -.6, Math.abs(lx) - .2); const e = (.12 + .2 * (1 - my * my)) * (.6 + .7 * ku); r = e * 1.1 + hiil * 1.2 * vil; g = e * .72 + hiil * .42 * vil; b = e * .5 + hiil * .1; if (paa) { const q = Math.sqrt((x - hx1 + 3.5) * (x - hx1 + 3.5) * 3.2 + my * my * hr * hr) / hr; if (q < 1) { const c = .5 + .16 * Math.sin(q * 13); r = c * .95; g = c * .66; b = c * .4; } } } }
+      // ämpäri: laudat, vanne ja vesi
+      const bx = (x - SX) / 34, by = (y - SY) / 9.5, suu = bx * bx + by * by;
+      const kav = 1 - (y - SY) * .0036; const bbx = (x - SX) / (34 * kav);
+      if (y >= SY && Math.abs(bbx) < 1 || suu < 1) {
+        if (suu < 1) { const vx = (x - SX) / 30, vy = (y - SY) / 7.6, v2 = vx * vx + vy * vy; if (v2 < 1) { const d = Math.sqrt((x - SX - 1) * (x - SX - 1) + (y - SY) * (y - SY) * 12), aal = Math.sin(d * .62 - t * 9) * Math.exp(-d * .045) * s.kuohu + .25 * Math.sin(x * .33 + y * .9 + t * 1.6); const kiilto = raja(.55, 1.05, aal + kn(x * .16 + t * .6, y * .5) * .9) * (.35 + .65 * raja(.3, -1, bx)); r = .045 + kiilto * .95; g = .07 + kiilto * .55; b = .17 + kiilto * .34; if (s.kuohu > .02 && d < 13 * s.kuohu) { r = g = b = .9; } }
+          else { const e = .3 + .5 * raja(.6, -1, bx); r = e * .75; g = e * .5; b = e * .34; } }
+        else { const kul = bbx * 1.35, lau = kul * 5.2 + 20.5, rako = Math.abs(lau - Math.round(lau)) < .07 ? .4 : 1, puu = .7 + .4 * kn((lau | 0) * 7.3 + x * .05, y * .22); let e = (.1 + .62 * raja(.55, -1, bbx) * vil) * puu * rako; r = e * 1.0; g = e * .62; b = e * .36 + .025; if (y - SY - 9.5 * Math.sqrt(1 - bbx * bbx) > 13 && y - SY - 9.5 * Math.sqrt(1 - bbx * bbx) < 18) { e = .09 + .4 * raja(.2, -1, bbx) * vil; r = e; g = e * .85; b = e * .85 + .03; } if (y < SY + 9.5 * Math.sqrt(Math.max(0, 1 - bx * bx))) {} } }
+      // tinavirta
+      if (s.virta > 0) { const hx = huuli[0], hy = huuli[1]; if (y >= hy - 1 && y < SY + 1) { const f = Math.sqrt(Math.max(0, y - hy)) * .93, kx = hx + f * 1.35 + Math.sin(y * .5 - t * 22) * .5, lev = (.7 + 1.9 * s.virta) * (1 - .3 * (y - hy) / (SY - hy)); if (Math.abs(x - kx) < lev) { const q = (x - kx) / lev; r = 1.15 + .4 * (q < 0 ? 1 : 0); g = 1.02 + .25 * (q < 0 ? 1 : 0); b = .95 + .1 * (q > .3 ? 1 : 0); } } }
+      // kauha: varsi, kulho ja tina
+      const dx = x - PX, dy = y - PY, u = dx * ct + dy * st, v = -dx * st + dy * ct;
+      if (u < -22 && u > -110) { const m = v + 1 + (-u - 22) * .2; if (m > -2.2 && m < 2.6) { const e = m < -.8 ? .34 : m > 1.3 ? .5 * hehku + .1 : .13; r = e; g = e * .82 + .01; b = e * .74 + .05; } }
+      const o = (u / 26) * (u / 26) + (v / 8.6) * (v / 8.6), k2 = (u / 26) * (u / 26) + (v / 18) * (v / 18);
+      if (v > 0 && k2 < 1) { const nx = u / 26, ny = v / 18, reu = raja(.55, 1, k2), alla = raja(.1, .95, ny - nx * .35); const e = .085 + .05 * (1 - ny); r = e + reu * alla * 1.05 * vil; g = e + reu * alla * .46 * vil; b = e * 1.25 + reu * alla * .12; }
+      if (o < 1) { const re = o > .8; r = re ? .34 : .06; g = re ? .31 : .05; b = re ? .36 : .07; if (re && v > 0) { r = .62; g = .42; b = .3; }
+        const a = (u - s.kallistus * 15) / (20.5 * (.35 + .65 * s.jaljella)), c = v / (6.7 * (.35 + .65 * s.jaljella)), rho = Math.sqrt(a * a + c * c); if (s.jaljella > .02 && rho < 1) { const paks = .2 + s.sula * .95, dd = Math.abs(rho - .7), aukko = c < -.1 && Math.abs(a) < .36 * (1 - s.sula * 1.7); if (dd < paks && !aukko) { const nes = raja(.35, .9, s.sula), q = 1 - dd / paks; const kiint = .42 + .5 * q + (dd < paks * .35 && c < 0 ? .5 : 0); const aal = kn(u * .17 + t * .9, v * .5 - t * .5), pei = .5 + .9 * raja(.5, .8, aal) + (a < -.2 && a > -.65 && c > -.3 && c < .15 ? .7 : 0); r = kiint * (1 - nes) + pei * 1.05 * nes; g = kiint * .98 * (1 - nes) + pei * .92 * nes; b = kiint * 1.05 * (1 - nes) + pei * .86 * nes; } } }
+      k[j] = r; k[j + 1] = g; k[j + 2] = b; k[j + 3] = 1;
+    }
+  }
+  function hoyry(k, m, t) {      // m 0..1: kuinka paljon höyryä kuvan päällä on
+    if (m <= .001) return; let j = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++, j += 4) { const n = fbm(x * .045 + Math.sin(t * .7) * .5, y * .05 + t * 1.5), d = n * 1.15 + .12 * Math.hypot((x - 120) / 90, (y - 92) / 70); const e = m * 1.62 - d; if (e > 0) { const q = Math.min(1, e * 2.6), v = .62 + .55 * fbm(x * .07 + 11, y * .075 + t * 1.9); k[j] = k[j] * (1 - q) + v * 1.02 * q; k[j + 1] = k[j + 1] * (1 - q) + v * .98 * q; k[j + 2] = k[j + 2] * (1 - q) + v * 1.04 * q; } }
+  }
+  return { W, H, kauha, hoyry, fbm };
+})();
+
+
+/* Sihinä, kun kuuma tina osuu veteen. Kohinaa, joka alkaa kirkkaana ja tummuu, ja pieniä kuplia. */
+function TinaAani() {
+  let ax = null, ulos = null, koh = null; const avaa = () => { if (!ax) { const X = window.AudioContext || window.webkitAudioContext; if (!X) return false; ax = new X(); ulos = ax.createGain(); ulos.gain.value = .55; ulos.connect(ax.destination); koh = ax.createBuffer(1, ax.sampleRate * 2, ax.sampleRate); const d = koh.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ax.state === 'suspended') ax.resume(); return true; };
+  const kohina = (t, kesto, f0, f1, q, v) => { const s = ax.createBufferSource(), f = ax.createBiquadFilter(), g = ax.createGain(); s.buffer = koh; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + kesto); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.0008, t + kesto); s.connect(f); f.connect(g); g.connect(ulos); s.start(t, Math.random()); s.stop(t + kesto + .05); };
+  const kupla = (t, f, v) => { const s = ax.createOscillator(), g = ax.createGain(); s.type = 'sine'; s.frequency.setValueAtTime(f, t); s.frequency.exponentialRampToValueAtTime(f * 2.3, t + .07); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0006, t + .09); s.connect(g); g.connect(ulos); s.start(t); s.stop(t + .12); };
+  return { avaa, virtaa() { if (!avaa()) return; kohina(ax.currentTime, .9, 5200, 3400, .8, .09); },
+    sihise(n) { if (!avaa()) return; const t = ax.currentTime; kohina(t, 2.6 + n, 6800, 1500, .55, .42); kohina(t + .02, 1.3, 9000, 5200, 1.2, .24); for (let i = 0; i < 26 + n * 26; i++) { const u = Math.random(); kohina(t + u * u * 2.4, .03 + Math.random() * .05, 3000 + Math.random() * 5000, 2000, 5, .16 * (1 - u)); } for (let i = 0; i < 18; i++) { const u = Math.random(); kupla(t + .15 + u * 3.4, 160 + Math.random() * 380, .1 * (1 - u * .8)); } } };
+}
+
+
+/* Tinapöytä: kuiskaus sulattaa, kaataminen päättää roiskeen, sormi kääntää. */
+function TinaPoyta(kangas, asetukset) {
+  const o = asetukset || {}, { W, H } = TinaNakyma, P = o.paletti, c = kangas.getContext('2d'); kangas.width = W; kangas.height = H; kangas.style.imageRendering = 'pixelated'; kangas.style.touchAction = 'none';
+  const b = new Float32Array(W * H * 4), kd = c.createImageData(W, H); let vaihe = 'sula', sula = 0, tavoite = 0, kal = 0, jaljella = 1, virta = 0, kuohu = 0, sumu = 0, painettu = false, irti = false, nopeus = .5, tina = null, R = Tina.KIERTO0, t0 = 0, edel = 0, sana = '', liike = null, vx = 0, vy = 0, heilu = 0, kesto = 20, seur = 0, valmis = null, elossa = true;
+  const A = o.aani || {}; const hillitty = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function kuva(vil, tarkka) { const t = edel / 1000; if (vaihe === 'varjo') { const h = heilu ? Math.exp(-(edel - heilu) / 1500) * Math.sin((edel - heilu) / 330) * .9 : 0; const K = Math.abs(h) > .004 ? Tina.kierra(R, h, 0) : R; const v = hillitty ? 1 : .93 + .1 * TinaNakyma.fbm(t * 1.9, 3) + .05 * Math.sin(t * 9.1) * TinaNakyma.fbm(t * .7, 9); Tina.piirra(b, W, H, tina, K, t, { vil: v, hx: hillitty ? 0 : Math.sin(t * 2.3) * TinaNakyma.fbm(t * .8, 1) * 1.6, hy: hillitty ? 0 : (TinaNakyma.fbm(t * 1.4, 5) - .5) * 2.4, kal: hillitty ? 0 : (TinaNakyma.fbm(t * 1.1, 2) - .5) * 1.6, naytteita: tarkka || (kesto > 45 ? 2 : 4) }); }
+    else TinaNakyma.kauha(b, { sula, kallistus: kal, virta, jaljella, kuohu }, t);
+    TinaNakyma.hoyry(b, sumu, t); Tina.varit(b, W, H, kd.data, P); c.putImageData(kd, 0, 0); }
+  function askel(nyt) {
+    if (!elossa) return; requestAnimationFrame(askel); if (nyt < seur) return; const dt = Math.min(.08, (nyt - (edel || nyt)) / 1000); edel = nyt;
+    if (vaihe === 'sula' || vaihe === 'kaato') sula += (tavoite - sula) * Math.min(1, dt * 2.6);
+    if (vaihe === 'kaato') { const m = irti ? 1.02 : .72; kal += (m - kal) * Math.min(1, dt * (irti ? 7 : 3.2)); const n = irti ? 2.6 : .3; if (kal > .55 && jaljella > 0) { const oli = virta; virta = irti ? 1 : .35; if (!oli && A.virtaa) A.virtaa(true); jaljella = Math.max(0, jaljella - n * dt); kuohu = Math.min(1, kuohu + dt * (irti ? 5 : 1.6)); sumu = Math.min(.42, sumu + dt * (irti ? .7 : .1)); if (!jaljella) { virta = 0; vaihe = 'hoyry'; t0 = nyt; if (A.sihise) A.sihise(nopeus); } } }
+    else if (vaihe === 'hoyry') { sumu = Math.min(1.05, sumu + dt * .85); kuohu = Math.max(0, kuohu - dt * .5); if (sumu >= 1.04) { tina = Tina.tee(sana, nopeus); sana = ''; R = Tina.kierra(Tina.KIERTO0, .4, .2); vaihe = 'varjo'; heilu = nyt; if (valmis) { const v = valmis; valmis = null; v({ siemen: tina.luku, nopeus, R: R.slice() }); } } }
+    else if (vaihe === 'varjo') { sumu = Math.max(0, sumu - dt * .42); if (!liike && (Math.abs(vx) + Math.abs(vy) > .002)) { R = Tina.kierra(R, vx, vy); vx *= Math.pow(.02, dt); vy *= Math.pow(.02, dt); if (o.kaantyi && Math.abs(vx) + Math.abs(vy) <= .002) o.kaantyi(R.slice()); } }
+    const a = performance.now(); kuva(); kesto = kesto * .8 + (performance.now() - a) * .2; seur = nyt + Math.max(28, kesto * (liike || sumu > .02 ? 1.15 : 2.2)); }
+  const paikka = e => { const r = kangas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  kangas.addEventListener('pointerdown', e => { if (vaihe !== 'varjo') return; liike = paikka(e); vx = vy = 0; heilu = 0; try { kangas.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+  kangas.addEventListener('pointermove', e => { if (!liike) return; const p = paikka(e), dx = (p[0] - liike[0]) * 5, dy = (p[1] - liike[1]) * 4; liike = p; R = Tina.kierra(R, dx, dy); vx = vx * .5 + dx * .5; vy = vy * .5 + dy * .5; });
+  const loppu = () => { if (!liike) return; liike = null; if (o.kaantyi) o.kaantyi(R.slice()); }; kangas.addEventListener('pointerup', loppu); kangas.addEventListener('pointercancel', loppu);
+  requestAnimationFrame(askel);
+  return {
+    kuiskaa(s) { if (vaihe !== 'sula') return; sana = s; tavoite = Math.min(1, s.trim().length / 9); },
+    paina() { if (vaihe !== 'sula' || !sana.trim()) return false; tavoite = 1; vaihe = 'kaato'; painettu = true; irti = false; return true; },
+    paasta() { if (vaihe !== 'kaato' || irti) return; irti = true; nopeus = Math.round((.1 + .85 * jaljella) * 100) / 100; },
+    kaada() { return new Promise(r => { valmis = r; }); },
+    nayta(s, n, K, hoyrysta) { sana = ''; nopeus = n; tina = Tina.tee(s, n); R = K || Tina.kierra(Tina.KIERTO0, .4, .2); vaihe = 'varjo'; sumu = hoyrysta ? 1 : 0; heilu = hoyrysta ? performance.now() : 0; vx = vy = 0; },
+    uusi() { vaihe = 'sula'; sula = tavoite = kal = virta = kuohu = sumu = 0; jaljella = 1; irti = painettu = false; sana = ''; tina = null; },
+    kulma: () => R.slice(), vaihe: () => vaihe, tila: () => ({ vaihe, sula, kal, jaljella, sumu, nopeus, kesto }),
+    png(k) { k = k || 4; const e = document.createElement('canvas'); e.width = W * k; e.height = H * k; const q = e.getContext('2d'); const s = heilu; heilu = 0; const u = sumu; sumu = 0; kuva(1, 8); sumu = u; heilu = s; q.imageSmoothingEnabled = false; q.drawImage(kangas, 0, 0, W * k, H * k); return e.toDataURL('image/png'); },
+    lopeta() { elossa = false; }
+  };
+}
+
+
 const OR = 'https://openrouter.ai/api/v1', GH = 'https://api.github.com', JUURI = 'torni/takka';
 const $ = id => document.getElementById(id);
 const muisti = {
@@ -343,6 +601,7 @@ function tallenna(nimi, olio, viesti) {   // yksi tallennus kerrallaan, järjest
 }
 const riviEl = r => { const e = document.createElement('article'); e.className = 'rivi ' + (r.vieras ? 'vieras' : r.talo ? 'talo' : r.kuka) + (r.paperi ? ' paperi kiinni' : ''); e.dataset.id = r.id; if (r.talo && r.vari) e.style.setProperty('--talo', r.vari); if (r.vieras && r.vieras.vari) e.style.setProperty('--vieras', r.vieras.vari);
   e.innerHTML = '<div class="kuka t"><b></b><span></span></div><div class="teksti"></div>'; e.querySelector('b').textContent = r.nimi; e.querySelector('span').textContent = klo(Date.parse(r.aika)); e.querySelector('.teksti').innerHTML = (r.paperi && r.otsikko ? '<h3>' + inline(r.otsikko) + '</h3>' : '') + md(r.teksti);
+  if (r.tina) { const b = document.createElement('button'), i = document.createElement('img'); b.type = 'button'; b.className = 'tinakuva'; b.setAttribute('aria-label', 'Käännä tinaa'); i.alt = 'Tina kynttilän valossa ja sen varjo seinällä'; i.src = tinaKuva(r); b.appendChild(i); b.onclick = () => avaaPoyta(r); e.appendChild(b); }
   if (r.paperi) { const b = document.createElement('button'); b.type = 'button'; b.className = 'nappi t avaa'; b.textContent = 'Avaa paperi'; b.setAttribute('aria-expanded', 'false'); b.onclick = () => { const k = e.classList.toggle('kiinni'); b.textContent = k ? 'Avaa paperi' : 'Taita paperi'; b.setAttribute('aria-expanded', k ? 'false' : 'true'); }; e.appendChild(b); }
   return e; };
 function piirraRivit() {
@@ -387,8 +646,9 @@ function pyynto(g, syy) {
   (g.tuloKuvat || []).forEach(k => lisaa('user', { type: 'image_url', image_url: { url: k } }));   // esimerkiksi maalaus, jonka näytämme hänelle ovella
   lisaa('user', { type: 'text', text: g.tulo.replace('{HETKI}', hetki(T.huone.alku || new Date().toISOString())).replace('{HUONE}', nauha.map(r => r.join('').replace(/\s+$/, '')).join('\n')) });
   kaikki().forEach(r => {
-    if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: (r.otsikko ? '# ' + r.otsikko + '\n\n' : '') + r.teksti }); }
-    else lisaa('user', { type: 'text', text: '[' + kello24(r.aika) + ' ' + ((g.nimet || {})[r.kuka] || r.nimi) + '] ' + r.teksti });
+    if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: (r.otsikko ? '# ' + r.otsikko + '\n\n' : '') + r.teksti }); if (r.tina) { lisaa('user', { type: 'image_url', image_url: { url: tinaKuva(r) } }); lisaa('user', { type: 'text', text: '(The water hissed, and the steam has cleared. This is your tin, hanging from a red thread in the candlelight, and its shadow on the log wall. The whisper is gone from the page: only the tin keeps it.)' }); } }
+    else { const nimi = (g.nimet || {})[r.kuka] || r.nimi; if (r.tina) lisaa('user', { type: 'image_url', image_url: { url: tinaKuva(r) } });
+      lisaa('user', { type: 'text', text: '[' + kello24(r.aika) + ' ' + nimi + '] ' + (!r.tina ? r.teksti : r.tina.kenen ? r.teksti + '\n(' + nimi + ' has turned ' + (r.tina.kenen === g.tunnus ? 'your' : r.tina.kenen === r.kuka ? 'the' : ((g.nimet || {})[r.tina.kenen] || r.tina.kenen) + '\u2019s') + ' tin a little on its thread. The picture shows how it hangs now, and the shadow it throws.)' : '*pours a tin*' + (/^\*valoi tinan\*$/.test(r.teksti) ? '' : ' ' + r.teksti) + '\n(What was whispered stays with the tin. The picture shows it hanging from its red thread in the candlelight, and its shadow on the log wall.)') }); }
   });
   if (syy !== 'rivi' && g.syyt && g.syyt[syy]) lisaa('user', { type: 'text', text: g.syyt[syy] });
   const viim = v[v.length - 1]; if (viim.role === 'user') Object.assign(viim.content[viim.content.length - 1], cc);
@@ -432,7 +692,7 @@ async function kysy(g, syy) {
     if (HILJAA.test(teksti)) { v.katselee = true; tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + ' katselee tulta'); }
     else {
       const r = { id: g.tunnus + Date.now().toString(36), aika: uusiAika(), teksti }; if (syy !== 'rivi') r.syy = syy; if (syy === 'muste') { r.paperi = true; const o = /^\s*(?:#+\s*(.+)|\*\*(.+)\*\*)\s*\n/.exec(teksti); if (o) { r.otsikko = (o[1] || o[2]).replace(/^\*+|\*+$/g, '').trim(); r.teksti = teksti.slice(o[0].length).trim(); } } v.rivit.push(r); v.katselee = false;
-      const kuva = piirros(teksti); if (kuva) { v.kuva = kuva; v.kuvaAika = uusiAika(); const c = /#[0-9a-fA-F]{6}\b/.exec(teksti); if (c) { v.vari = c[0]; g.vari = c[0]; document.documentElement.style.setProperty('--vieras', c[0]); } }
+      if (T.huone.tinat) vieraanTina(r); const kuva = piirros(teksti); if (kuva) { v.kuva = kuva; v.kuvaAika = uusiAika(); const c = /#[0-9a-fA-F]{6}\b/.exec(teksti); if (c) { v.vari = c[0]; g.vari = c[0]; document.documentElement.style.setProperty('--vieras', c[0]); } }
       if (/\*[^*\n]*\b(?:adds?|adding|puts?|putting|lays?|places?)\b[^*\n]*\blogs?\b[^*\n]*\*|\*[^*\n]*lisä[^*\n]*pu[^*\n]*\*/i.test(teksti)) { v.puut.push({ aika: uusiAika(), kuka: g.nimi }); taso = Math.max(taso, .75); }
       tallenna('vieras-' + g.tunnus, () => T.v[g.tunnus], g.nimi + ' sanoi jotain');
     }
@@ -469,7 +729,7 @@ async function kuuntele() {
   } catch (e) { if (kierros === 0) throw e; if (++S.virhe > 4) virhe('Yhteys pesään katkeilee. Yritän koko ajan uudelleen.'); }
 }
 function naytaHuone() {
-  const a = !!T.huone.alku; $('ovi').hidden = a; $('rivit').hidden = !a; $('ala').hidden = !a; $('puu').hidden = !a; $('yo').hidden = !a || !!T.huone.loppu; $('takkanappi').hidden = !a; if (a) piirraRivit(); sovita();
+  const a = !!T.huone.alku; $('ovi').hidden = a; $('rivit').hidden = !a; $('ala').hidden = !a; $('puu').hidden = !a; $('yo').hidden = !a || !!T.huone.loppu; $('tina').hidden = !a || !T.huone.tinat; $('takkanappi').hidden = !a; if (a) piirraRivit(); sovita();
 }
 function koko() { const t = $('syote'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 4, window.innerHeight * .34) + 'px'; }
 
@@ -491,7 +751,7 @@ async function alku() {
     setInterval(() => { S.kirjoittaa = !!$('syote').value.trim() && Date.now() - S.viimeNappays < 12000; vuorot(); if (auki()) tilateksti(); }, 700);
   } catch (e) { $('oviteksti').textContent = 'Ovi ei auennut: ' + (e.message || e); }
 }
-$('sytyta').onclick = async () => { $('sytyta').hidden = true; T.huone = { alku: uusiAika(), loppu: null, isanta: { laite: LAITE, aika: uusiAika() } }; if (muisti.get('takka.aani', false)) aani(true); naytaHuone(); tallenna('huone', () => T.huone, 'tuli syttyi'); $('syote').focus({ preventScroll: true }); };
+$('sytyta').onclick = async () => { $('sytyta').hidden = true; T.huone = { alku: uusiAika(), loppu: null, tinat: !!T.huone.tinat, isanta: { laite: LAITE, aika: uusiAika() } }; if (muisti.get('takka.aani', false)) aani(true); naytaHuone(); tallenna('huone', () => T.huone, 'tuli syttyi'); $('syote').focus({ preventScroll: true }); };
 let yoVarma = 0;
 $('yo').onclick = async () => {   // kaksi painallusta, ettei ilta lopu vahingossa
   if (Date.now() - yoVarma > 5000) { yoVarma = Date.now(); $('yo').textContent = 'Sammutellaanko?'; setTimeout(() => { $('yo').textContent = 'Hyvää yötä'; }, 5000); return; }
@@ -503,7 +763,42 @@ $('syote').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftK
 $('syote').value = muisti.get('takka.luonnos', '') || '';
 addEventListener('resize', sovita); if (window.visualViewport) visualViewport.addEventListener('resize', sovita); $('syote').addEventListener('focus', () => setTimeout(sovita, 60)); $('syote').addEventListener('blur', () => setTimeout(sovita, 60));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(sovita);
-window.takka = { T, S, tuli, pyynto, piirros, kysy, kokeile, isannaksi: otaIsannyys };   // tarkistuksia varten
+// ---------- uudenvuoden tinat ----------
+// Kuiskaus sulattaa tinan ja päättää sen muodon. Siitä tallennetaan vain luku, ei sanoja.
+const TINAPALETTI = ["112", "223", "fff", "fea", "fc6", "e94", "c22", "711", "9bf", "68c", "457", "ffd", "dcb", "a98", "235", "323", "333", "334", "622", "433", "533", "434", "543", "643", "653", "754", "864", "964", "a75", "b96", "889", "bbc"].map(h => [...h].map(c => parseInt(c, 16) / 15)), tinakuvat = {};
+const tinaKuva = r => tinakuvat[r.id] || (tinakuvat[r.id] = (() => {   // sama kuva joka kerta, jotta vieraan välimuisti pysyy ehjänä
+  const W = TinaNakyma.W, H = TinaNakyma.H, k = 4, b = new Float32Array(W * H * 4), a = document.createElement('canvas'), e = document.createElement('canvas'); a.width = W; a.height = H; e.width = W * k; e.height = H * k;
+  const c = a.getContext('2d'), d = c.createImageData(W, H); Tina.piirra(b, W, H, Tina.tee(r.tina.siemen, r.tina.nopeus), r.tina.R, 0, { vil: 1, naytteita: 8 }); Tina.varit(b, W, H, d.data, TINAPALETTI); c.putImageData(d, 0, 0); const q = e.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(a, 0, 0, W * k, H * k); return e.toDataURL('image/png'); })());
+const TINA_R = Tina.kierra(Tina.KIERTO0, .4, .2);
+function vieraanTina(r) {   // *pours the tin and whispers "…"*: luku jää, kuiskaus unohtuu
+  const m = /\*[^*]*\b(?:pours?|pouring|casts?|casting|tips?|tipping)\b[^*]*?["“”«]([^"“”»]{1,300})["“”»][^*]*\*/i.exec(r.teksti); if (!m) return r;
+  const n = /\b(?:slow|slowly|gently|careful|carefully|quietly|thin|patiently)\b/i.test(m[0]) ? .2 : /\b(?:fast|quick|quickly|all at once|at once|splash|bold|boldly)\b/i.test(m[0]) ? .92 : .55;
+  r.tina = { siemen: Tina.siemen(m[1]), nopeus: n, R: TINA_R.slice() }; r.teksti = r.teksti.replace(m[1], '…'); return r;
+}
+let poyta = null, poydalla = null; const tinaaani = TinaAani();
+const tinaohje = s => { $('tinaohje').textContent = s; };
+function avaaPoyta(r) {
+  $('tinapoyta').hidden = false; if (!poyta) poyta = TinaPoyta($('tinakangas'), { paletti: TINAPALETTI, aani: $('aani').getAttribute('aria-pressed') === 'true' ? tinaaani : { } });
+  poydalla = r || null; $('tinasana').value = '';
+  if (r) { poyta.nayta(r.tina.siemen, r.tina.nopeus, r.tina.R.slice(), !r.katsottu); r.katsottu = true; varjoNakyviin(r); }
+  else { poyta.uusi(); $('tinakangas').classList.remove('kaannettava'); $('tinasana').placeholder = 'Kuiskaa tinalle…'; $('tinapaina').textContent = 'Kaada'; $('tinapaina').disabled = true; tinaohje('Kuiskaus sulattaa tinan. Sitä ei tallenneta mihinkään, vain tina tietää.'); $('tinasana').focus({ preventScroll: true }); }
+}
+function varjoNakyviin(r) { $('tinakangas').classList.add('kaannettava'); $('tinasana').value = ''; $('tinasana').placeholder = 'Minä näen…'; $('tinapaina').textContent = 'Kerro'; $('tinapaina').disabled = false; tinaohje(r && r.kuka !== 'janis' ? 'Käännä sormella. Mitä näet varjossa?' : 'Käännä sormella. Toinen saa kertoa ensin, mitä varjossa näkyy.'); }
+const suljePoyta = () => { $('tinapoyta').hidden = true; poydalla = null; piirraRivit(); requestAnimationFrame(() => { $('rivit').scrollTop = $('rivit').scrollHeight; }); };
+async function lisaaTinarivi(rivi) { T.janis.rivit.push(Object.assign({ id: 'j' + Date.now().toString(36), aika: uusiAika() }, rivi)); if (!isanta() && !T.huone.loppu) await otaIsannyys(); tallenna('janis', () => T.janis, 'Jänis valoi tinaa'); return T.janis.rivit[T.janis.rivit.length - 1]; }
+$('tina').onclick = () => avaaPoyta(null); $('tinakiinni').onclick = suljePoyta;
+$('tinasana').addEventListener('input', () => { S.viimeNappays = Date.now(); if (poyta.vaihe() === 'sula') { poyta.kuiskaa($('tinasana').value); $('tinapaina').disabled = !$('tinasana').value.trim(); } });
+$('tinasana').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (poyta.vaihe() === 'varjo') kerroVarjo(); else if ($('tinasana').value.trim()) { $('tinasana').blur(); tinaohje('Paina ja pidä nappia: hiljaa kaadettu tina on pyöreä, äkkiä kaadettu roiskuu.'); } } });
+async function kerroVarjo() { const t = $('tinasana').value.trim(), r = poydalla; if (!t || !r) { if (!t) suljePoyta(); return; } $('tinasana').value = ''; await lisaaTinarivi({ teksti: t, tina: { siemen: r.tina.siemen, nopeus: r.tina.nopeus, R: poyta.kulma(), kenen: r.tina.kenen || r.kuka } }); suljePoyta(); }
+$('tinapaina').addEventListener('pointerdown', e => {
+  if (poyta.vaihe() !== 'sula' || !$('tinasana').value.trim()) return; e.preventDefault(); if ($('aani').getAttribute('aria-pressed') === 'true') tinaaani.avaa();
+  poyta.kuiskaa($('tinasana').value); if (!poyta.paina()) return; try { $('tinapaina').setPointerCapture(e.pointerId); } catch (_) { /* ei haittaa */ } $('tinasana').blur(); $('tinasana').value = ''; $('tinasana').placeholder = ''; tinaohje('…'); $('tinapaina').textContent = 'Kaada…';
+  poyta.kaada().then(async t => { tinaohje('Tsssh.'); const r = await lisaaTinarivi({ teksti: '*valoi tinan*', tina: t }); poydalla = Object.assign({ kuka: 'janis' }, r); varjoNakyviin(poydalla); });
+});
+['pointerup', 'pointercancel'].forEach(n => $('tinapaina').addEventListener(n, () => { if (poyta) poyta.paasta(); }));
+$('tinapaina').onclick = () => { if (poyta.vaihe() === 'varjo' && $('tinapaina').textContent === 'Kerro') kerroVarjo(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tinapoyta').hidden) suljePoyta(); });
+window.takka = { avaaPoyta, tinaKuva, vieraanTina, poyta: () => poyta, T, S, tuli, pyynto, piirros, kysy, kokeile, isannaksi: otaIsannyys };   // tarkistuksia varten
 alku();
 })();
 </script>
