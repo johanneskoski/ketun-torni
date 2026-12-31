@@ -774,7 +774,7 @@ const tinaKuva = r => tinakuvat[r.id] || (tinakuvat[r.id] = (() => {   // sama k
   const c = a.getContext('2d'), d = c.createImageData(W, H); Tina.piirra(b, W, H, Tina.tee(r.tina.siemen, r.tina.nopeus), r.tina.R, 0, { vil: 1, naytteita: 8 }); Tina.varit(b, W, H, d.data, TINAPALETTI); c.putImageData(d, 0, 0); const q = e.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(a, 0, 0, W * k, H * k); return e.toDataURL('image/png'); })());
 const TINA_R = Tina.kierra(Tina.KIERTO0, .4, .2);
 function vieraanTina(r) {   // *pours the tin and whispers "…"*: luku jää, kuiskaus unohtuu
-  const m = /\*[^*]*\b(?:pours?|pouring|casts?|casting|tips?|tipping)\b[^*]*?["“”«]([^"“”»]{1,300})["“”»][^*]*\*/i.exec(r.teksti); if (!m) return r;
+  const m = /\*(?=\S)(?=[^*\n]*\b(?:pour|pours|pouring|tips?|tipping)\b)(?=[^*\n]*\bwhisper)[^*\n]*?["“”«]([^"“”»\n]{1,300})["“”»][^*\n]*\*/i.exec(r.teksti); if (!m) return r;
   const n = /\b(?:slow|slowly|gently|careful|carefully|quietly|thin|patiently)\b/i.test(m[0]) ? .2 : /\b(?:fast|quick|quickly|all at once|at once|splash|bold|boldly)\b/i.test(m[0]) ? .92 : .55;
   r.tina = { siemen: Tina.siemen(m[1]), nopeus: n, R: TINA_R.slice() }; r.teksti = r.teksti.replace(m[1], '…'); return r;
 }
