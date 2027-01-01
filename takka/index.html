@@ -96,7 +96,7 @@ button { cursor: pointer; border-radius: 0; }
 
 /* uudenvuoden tinat */
 .rivi .tinakuva { display: block; width: fit-content; max-width: 100%; margin: 6px 0 9px; padding: 0; border: 2px solid var(--viiva); background: #0b0a10; line-height: 0; }
-.rivi .tinakuva:hover { border-color: var(--lammin); } .rivi .tinakuva img { width: 400px; max-width: 100%; aspect-ratio: 4/3; image-rendering: pixelated; display: block; }
+.rivi .valokuva img { image-rendering: auto; } .rivi .tinakuva:hover { border-color: var(--lammin); } .rivi .tinakuva img { width: 400px; max-width: 100%; aspect-ratio: 4/3; image-rendering: pixelated; display: block; }
 #tinapoyta { position: fixed; inset: 0; z-index: 5; background: rgba(4,6,14,.94); display: grid; grid-template-rows: minmax(0,1fr) auto; justify-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 #tinakangas { align-self: center; width: min(100%, calc((var(--vh) - 170px) * 4 / 3), 1000px); aspect-ratio: 4/3; image-rendering: pixelated; touch-action: none; }
 #tinakangas.kaannettava { cursor: grab; } #tinakangas.kaannettava:active { cursor: grabbing; }
@@ -602,9 +602,11 @@ function tallenna(nimi, olio, viesti) {   // yksi tallennus kerrallaan, järjest
   S.tallennusjono = S.tallennusjono.then(() => kirjoita(P(nimi), olio, viesti, d => sulata(nimi, d))).catch(e => virhe('Tallennus ei onnistunut: ' + (e.message || e), () => tallenna(nimi, olio, viesti)));
   return S.tallennusjono;
 }
+const valokuvat = r => (Array.isArray(r.kuvat) ? r.kuvat : []).filter(k => /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(k)).slice(0, 2);   // kirjekuori toisesta maailmasta: kuva, joka annetaan kesken illan
 const riviEl = r => { const e = document.createElement('article'); e.className = 'rivi ' + (r.vieras ? 'vieras' : r.talo ? 'talo' : r.kuka) + (r.paperi ? ' paperi kiinni' : ''); e.dataset.id = r.id; if (r.talo && r.vari) e.style.setProperty('--talo', r.vari); if (r.vieras && r.vieras.vari) e.style.setProperty('--vieras', r.vieras.vari);
   e.innerHTML = '<div class="kuka t"><b></b><span></span></div><div class="teksti"></div>'; e.querySelector('b').textContent = r.nimi; e.querySelector('span').textContent = klo(Date.parse(r.aika)); e.querySelector('.teksti').innerHTML = (r.paperi && r.otsikko ? '<h3>' + inline(r.otsikko) + '</h3>' : '') + md(r.teksti);
   if (r.tina) { const b = document.createElement('button'), i = document.createElement('img'); b.type = 'button'; b.className = 'tinakuva'; b.setAttribute('aria-label', 'Käännä tinaa'); i.alt = 'Tina kynttilän valossa ja sen varjo seinällä'; i.src = tinaKuva(r); b.appendChild(i); b.onclick = () => avaaPoyta(r); e.appendChild(b); }
+  valokuvat(r).forEach(k => { const d = document.createElement('div'), i = document.createElement('img'); d.className = 'tinakuva valokuva'; i.alt = r.kuvateksti || 'Kuva kirjekuoresta'; i.src = k; d.appendChild(i); e.appendChild(d); });
   if (r.paperi) { const b = document.createElement('button'); b.type = 'button'; b.className = 'nappi t avaa'; b.textContent = 'Avaa paperi'; b.setAttribute('aria-expanded', 'false'); b.onclick = () => { const k = e.classList.toggle('kiinni'); b.textContent = k ? 'Avaa paperi' : 'Taita paperi'; b.setAttribute('aria-expanded', k ? 'false' : 'true'); }; e.appendChild(b); }
   return e; };
 function piirraRivit() {
@@ -650,7 +652,7 @@ function pyynto(g, syy) {
   lisaa('user', { type: 'text', text: g.tulo.replace('{HETKI}', hetki(T.huone.alku || new Date().toISOString())).replace('{HUONE}', nauha.map(r => r.join('').replace(/\s+$/, '')).join('\n')) });
   kaikki().forEach(r => {
     if (r.kuka === g.tunnus) { if (r.hiljaa) return; if (r.syy && g.syyt && g.syyt[r.syy]) lisaa('user', { type: 'text', text: g.syyt[r.syy] }); lisaa('assistant', { type: 'text', text: (r.otsikko ? '# ' + r.otsikko + '\n\n' : '') + r.teksti }); if (r.tina) { lisaa('user', { type: 'image_url', image_url: { url: tinaKuva(r) } }); lisaa('user', { type: 'text', text: '(The water hissed, and the steam has cleared. This is your tin, hanging from a red thread in the candlelight, and its shadow on the log wall. The whisper is gone from the page: only the tin keeps it.)' }); } }
-    else { const nimi = (g.nimet || {})[r.kuka] || r.nimi; if (r.tina) lisaa('user', { type: 'image_url', image_url: { url: tinaKuva(r) } });
+    else { const nimi = (g.nimet || {})[r.kuka] || r.nimi; if (r.tina) lisaa('user', { type: 'image_url', image_url: { url: tinaKuva(r) } }); valokuvat(r).forEach(k => lisaa('user', { type: 'image_url', image_url: { url: k } }));
       lisaa('user', { type: 'text', text: '[' + kello24(r.aika) + ' ' + nimi + '] ' + (!r.tina ? r.teksti : r.tina.kenen ? r.teksti + '\n(' + nimi + ' has turned ' + (r.tina.kenen === g.tunnus ? 'your' : r.tina.kenen === r.kuka ? 'the' : ((g.nimet || {})[r.tina.kenen] || r.tina.kenen) + '\u2019s') + ' tin a little on its thread. The picture shows how it hangs now, and the shadow it throws.)' : '*pours a tin*' + (/^\*valoi tinan\*$/.test(r.teksti) ? '' : ' ' + r.teksti) + '\n(What was whispered stays with the tin. The picture shows it hanging from its red thread in the candlelight, and its shadow on the log wall.)') }); }
   });
   if (syy !== 'rivi' && g.syyt && g.syyt[syy]) lisaa('user', { type: 'text', text: g.syyt[syy] });
